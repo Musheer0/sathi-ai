@@ -108,6 +108,91 @@ describe('agent browser context privacy', () => {
     expect(Boolean(customCheckbox && !customCheckbox.sensitive && customCheckbox.filled)).toBe(true)
   })
 
+  it('does not expose randomly generated typed strings across control types', () => {
+    document.body.innerHTML = `
+      <form>
+        <label>Text<input id="text"></label>
+        <label>Email<input id="email" type="email"></label>
+        <label>Phone<input id="tel" type="tel"></label>
+        <label>Number<input id="number" type="number"></label>
+        <label>Date<input id="date" type="date"></label>
+        <label>Time<input id="time" type="time"></label>
+        <label>Select<select id="select"><option value="">Choose</option><option value="private-option">Public label</option></select></label>
+        <label>Notes<textarea id="textarea"></textarea></label>
+        <label>Radio<input id="radio" type="radio" name="choice"></label>
+        <label>Checkbox<input id="checkbox" type="checkbox"></label>
+        <label>Upload<input id="file" type="file"></label>
+        <label>Password<input id="password" type="password" autocomplete="current-password"></label>
+        <label>Range<input id="range" type="range"></label>
+        <label>Color<input id="color" type="color"></label>
+        <div id="editable" contenteditable="true" aria-label="Editable"></div>
+        <div id="textbox" role="textbox" aria-label="Custom textbox"></div>
+        <div id="custom-checkbox" role="checkbox" aria-label="Custom checkbox" aria-checked="true"></div>
+      </form>`
+
+    const secret = (kind: string): string =>
+      `FUZZ_${kind}_${Math.random().toString(36).slice(2)}_${Date.now().toString(36)}`
+    const values: string[] = []
+    for (const id of ['text', 'email', 'tel', 'textarea', 'password']) {
+      const value = secret(id)
+      values.push(value)
+      const element = document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement
+      element.value = value
+    }
+    const number = String(Math.floor(1_000_000_000 + Math.random() * 9_000_000_000))
+    values.push(number)
+    const numberInput = document.getElementById('number') as HTMLInputElement
+    numberInput.value = number
+    const date = `2025-11-${String(Math.floor(1 + Math.random() * 28)).padStart(2, '0')}`
+    const time = `${String(Math.floor(Math.random() * 24)).padStart(2, '0')}:${String(Math.floor(Math.random() * 60)).padStart(2, '0')}`
+    values.push(date, time)
+    const dateInput = document.getElementById('date') as HTMLInputElement
+    const timeInput = document.getElementById('time') as HTMLInputElement
+    dateInput.value = date
+    timeInput.value = time
+
+    const rangeValue = String(Math.floor(1_000_000_000 + Math.random() * 9_000_000_000))
+    const colorValue = `#${Math.floor(Math.random() * 0x1000000).toString(16).padStart(6, '0')}`
+    values.push(rangeValue, colorValue)
+    const range = document.getElementById('range') as HTMLInputElement
+    const color = document.getElementById('color') as HTMLInputElement
+    range.min = '1000000000'
+    range.max = '9999999999'
+    range.value = rangeValue
+    color.value = colorValue
+
+    const selectValue = secret('option')
+    values.push(selectValue)
+    const select = document.getElementById('select') as HTMLSelectElement
+    select.options[1]!.value = selectValue
+    select.selectedIndex = 1
+    const radioValue = secret('radio')
+    values.push(radioValue)
+    const radio = document.getElementById('radio') as HTMLInputElement
+    radio.value = radioValue
+    radio.checked = true
+    const checkboxValue = secret('checkbox')
+    values.push(checkboxValue)
+    const checkbox = document.getElementById('checkbox') as HTMLInputElement
+    checkbox.value = checkboxValue
+    checkbox.checked = true
+    const fileName = secret('file')
+    values.push(fileName)
+    Object.defineProperty(document.getElementById('file')!, 'files', {
+      configurable: true,
+      value: [{ name: fileName }],
+    })
+    for (const id of ['editable', 'textbox']) {
+      const value = secret(id)
+      values.push(value)
+      document.getElementById(id)!.textContent = value
+    }
+
+    const snapshot = getAgentSnapshot(buildSnapshot(4, 'https://example.gov.in/app', 'Application'))
+    const serializedContext = JSON.stringify({ snapshot, pageContext: getPageContext() })
+    for (const value of values) expect(serializedContext).not.toContain(value)
+  })
+
   it('redacts PII-like email text echoed in a label and page instructions', () => {
     document.body.innerHTML = `
       <form>

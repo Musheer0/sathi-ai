@@ -172,7 +172,7 @@ function extractLabelText(node: Node): CleanedText {
   if (node.nodeType === 3) return cleanString(node.textContent)
   if (node.nodeType !== 1) return cleanString(null)
   const element = node as Element
-  if (isDecorative(element)) return cleanString(null)
+  if (isDecorative(element) || element.tagName === 'HEAD') return cleanString(null)
 
   const clone = element.cloneNode(true) as Element
   clone

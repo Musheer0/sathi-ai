@@ -27,3 +27,5 @@ Use `pnpm eval -- --concurrency 2 --report evals/reports/review.json` to adjust 
 No autofill or page interaction is performed. Field **values are never read or sent**. Only labels, types, flags and option labels are sent from the page to the panel and, when asking the assistant, to the configured server-side AI provider.
 
 `host_permissions: ["<all_urls>"]` is required because detection is automatic on whatever page you are visiting — there is no per-site opt-in click. A stricter future mode could replace it with `activeTab` plus a user gesture, at the cost of requiring a click on each site. See `MANIFEST_NOTES.md` for permission justifications and `PRIVACY.md` for the plain-language privacy promise.
+
+For future speech-input and explicitly confirmed assisted-fill boundaries, see [PHASE3_HANDOFF.md](./PHASE3_HANDOFF.md).

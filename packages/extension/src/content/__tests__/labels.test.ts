@@ -149,6 +149,13 @@ describe('nearby and table layouts', () => {
     expect(computeLabelMeta(element('#x'), 5).label).toBe('Text field 5')
   })
 
+  it('does not treat the document title as nearby field text', () => {
+    document.head.innerHTML = '<title>Page title</title>'
+    document.body.innerHTML = '<input id="x">'
+    expect(findNearbyText(element('#x'))).toBeNull()
+    expect(computeLabelMeta(element('#x'), 1).label).toBe('Text field 1')
+  })
+
   it('skips text longer than 80 characters', () => {
     document.body.innerHTML = `<div><span>${'Instructions '.repeat(10)}</span><input id="x"></div>`
     expect(findNearbyText(element('#x'))).toBeNull()

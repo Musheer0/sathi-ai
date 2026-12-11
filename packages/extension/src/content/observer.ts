@@ -94,7 +94,7 @@ export function startObserver(hooks: ObserverHooks): ObserverHandle {
   let backoffAnnounced = false
   let batchTimes: number[] = []
   let stopped = false
-  let connected = true
+  let connected = false
 
   const rootObserver = new MutationObserver(handleMutations)
   const shadowObservers = new Map<ShadowRoot, MutationObserver>()

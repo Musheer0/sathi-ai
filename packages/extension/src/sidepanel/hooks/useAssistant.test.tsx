@@ -2,8 +2,9 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentContext } from '@sathi/shared'
+import { AgentClientError } from '../api/agentClient'
 import { DEFAULT_ASSISTANT_SETTINGS } from '../api/settings'
-import type { PageSnapshotController } from './usePageSnapshot'
+import type { PageSnapshotController, SnapshotStatus } from './usePageSnapshot'
 import { useAssistant, type AssistantController } from './useAssistant'
 
 const agentApi = vi.hoisted(() => ({
@@ -84,9 +85,12 @@ describe('useAssistant', () => {
   let container: HTMLDivElement
   let assistant: AssistantController
   let controller: PageSnapshotController
+  let settings = DEFAULT_ASSISTANT_SETTINGS
+  let panelTab: 'fields' | 'assistant' = 'assistant'
+  let pageStatus: SnapshotStatus = 'ready'
 
   function Harness() {
-    assistant = useAssistant(controller, DEFAULT_ASSISTANT_SETTINGS, 'assistant', 'ready')
+    assistant = useAssistant(controller, settings, panelTab, pageStatus)
     return null
   }
 
@@ -109,6 +113,9 @@ describe('useAssistant', () => {
     vi.clearAllMocks()
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     controller = makeController()
+    settings = DEFAULT_ASSISTANT_SETTINGS
+    panelTab = 'assistant'
+    pageStatus = 'ready'
     container = document.createElement('div')
     document.body.append(container)
     root = createRoot(container)
@@ -221,5 +228,103 @@ describe('useAssistant', () => {
       await new Promise((resolve) => setTimeout(resolve, 0))
     })
     await waitFor(() => !assistant.streaming)
+  })
+
+  it('cancels the older request when a second message is sent', async () => {
+    const signals: AbortSignal[] = []
+    let firstStarted: () => void = () => undefined
+    let secondStarted: () => void = () => undefined
+    let releaseFirst: () => void = () => undefined
+    let releaseSecond: () => void = () => undefined
+    const firstReady = new Promise<void>((resolve) => { firstStarted = resolve })
+    const secondReady = new Promise<void>((resolve) => { secondStarted = resolve })
+    const firstGate = new Promise<void>((resolve) => { releaseFirst = resolve })
+    const secondGate = new Promise<void>((resolve) => { releaseSecond = resolve })
+    agentApi.streamAgentEvents.mockImplementation(async function* (
+      _request: unknown,
+      signal: AbortSignal,
+    ) {
+      signals.push(signal)
+      const gate = signals.length === 1 ? firstGate : secondGate
+      if (signals.length === 1) firstStarted()
+      else secondStarted()
+      await gate
+      if (signal.aborted) throw signal.reason
+      yield { type: 'done' }
+    })
+
+    await act(async () => { assistant.send('First question') })
+    await act(async () => { await firstReady })
+    await act(async () => { assistant.send('Second question') })
+    await act(async () => { await secondReady })
+
+    expect(signals[0]?.aborted).toBe(true)
+    expect(assistant.messages.filter((message) => message.role === 'user').map((message) => message.content))
+      .toEqual(['First question', 'Second question'])
+
+    await act(async () => {
+      releaseSecond()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    releaseFirst()
+    await waitFor(() => !assistant.streaming)
+  })
+
+  it('aborts and clears the previous tab when switching captured tabs', async () => {
+    let requestSignal: AbortSignal | undefined
+    let signalReady: () => void = () => undefined
+    let releaseStream: () => void = () => undefined
+    const ready = new Promise<void>((resolve) => { signalReady = resolve })
+    const streamGate = new Promise<void>((resolve) => { releaseStream = resolve })
+    agentApi.streamAgentEvents.mockImplementation(async function* (
+      _request: unknown,
+      signal: AbortSignal,
+    ) {
+      requestSignal = signal
+      signalReady()
+      await streamGate
+      if (signal.aborted) throw signal.reason
+      yield { type: 'done' }
+    })
+
+    await act(async () => { assistant.send('Check this application') })
+    await act(async () => { await ready })
+    const nextTab = makeController({
+      activeTabId: 99,
+      info: { tabId: 99, hostname: 'other.example', url: 'https://other.example/', title: 'Other page' },
+    })
+    await act(async () => { render(nextTab) })
+
+    expect(requestSignal?.aborted).toBe(true)
+    expect(controller.clearAgentHighlightsForTab).toHaveBeenCalledWith(42)
+    expect(assistant.messages).toEqual([])
+    expect(assistant.statusText).toBe('Page changed; ask again.')
+    await act(async () => {
+      releaseStream()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+  })
+
+  it('reports a localized empty-page error and provider errors', async () => {
+    settings = { ...DEFAULT_ASSISTANT_SETTINGS, language: 'kn' }
+    agentApi.requestFreshAgentContext.mockResolvedValue({
+      ...context,
+      snapshot: { ...context.snapshot, sections: [] },
+    })
+    await act(async () => { render() })
+    await act(async () => { assistant.send('Help me') })
+    await waitFor(() => assistant.messages.some((message) => message.error?.code === 'empty_snapshot'))
+    expect(assistant.messages.at(-1)?.error?.message).toContain('ಯಾವುದೇ ಫಾರ್ಮ್ ಫೀಲ್ಡ್‌ಗಳು')
+
+    agentApi.requestFreshAgentContext.mockResolvedValue(context)
+    agentApi.streamAgentEvents.mockImplementation(async function* () {
+      throw new AgentClientError('The assistant is busy. Please try again shortly.', 'rate_limited', 30)
+    })
+    await act(async () => { assistant.send('Try again') })
+    await waitFor(() => assistant.messages.at(-1)?.error?.code === 'rate_limited')
+    expect(assistant.messages.at(-1)?.error).toMatchObject({
+      message: 'The assistant is busy. Please try again shortly.',
+      retryAfterSeconds: 30,
+    })
   })
 })
