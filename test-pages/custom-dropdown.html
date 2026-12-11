@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Custom dropdowns — Sathi AI test</title></head>
+<body>
+<h1>Custom and native dropdowns</h1>
+<form>
+  <label for="native">Native select</label>
+  <select id="native"><option value="">Select...</option><option value="one">One</option><option value="two">Two</option></select>
+
+  <div role="combobox" aria-label="Custom combobox" aria-expanded="false" tabindex="0">
+    <span id="combo-value">Choose a state</span>
+  </div>
+
+  <div id="headless" aria-label="Headless-style select" tabindex="0">Select an option…</div>
+
+  <div role="combobox" aria-label="Wrapped native select">
+    <select id="wrapped"><option value="a">Alpha</option><option value="b">Beta</option></select>
+  </div>
+</form>
+<p>Only the native selects and the pure custom combobox are discoverable; popup
+options that render only when opened are out of scope for Phase 1.</p>
+</body>
+</html>

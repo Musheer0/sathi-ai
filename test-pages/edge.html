@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Edge cases — Sathi AI test</title>
+<style>
+.hidden-box{display:none}
+.visually-hidden{position:absolute;width:1px;height:1px;opacity:0;clip:rect(0 0 0 0)}
+.fake{display:inline-flex;align-items:center;gap:8px;padding:6px;border:1px solid #e5e7eb}
+</style></head>
+<body>
+<h1>Edge cases</h1>
+<form>
+  <input id="hidden-type" type="hidden" aria-label="Hidden">
+  <input id="disabled" disabled aria-label="Disabled field">
+  <input id="readonly" readonly aria-label="Read-only field">
+  <div class="hidden-box"><input id="display-none" aria-label="In display none"></div>
+  <div aria-hidden="true"><input id="aria-hidden" aria-label="In aria-hidden"></div>
+  <input id="password" type="password" aria-label="Password" autocomplete="current-password">
+  <input id="otp" inputmode="numeric" aria-label="One time code" autocomplete="one-time-code">
+  <div id="shadow-host"></div>
+  <label class="fake"><input id="styled-check" type="checkbox" class="visually-hidden"> <span>Visible custom label</span></label>
+  <div><input id="in-iframe-note" aria-label="iframe is unsupported in Phase 1"></div>
+  <iframe src="about:blank" title="Unsupported iframe"></iframe>
+</form>
+<script>
+  document.getElementById('shadow-host').attachShadow({ mode: 'open' }).innerHTML =
+    '<label>Shadow field <input id="shadow-field" aria-label="Shadow field"></label>'
+</script>
+</body>
+</html>

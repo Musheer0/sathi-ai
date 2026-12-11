@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Groups — Sathi AI test</title></head>
+<body>
+<h1>Radio and checkbox groups</h1>
+<form>
+  <fieldset>
+    <legend>Contact preference</legend>
+    <label><input type="radio" name="contact" aria-label="Email"> Email</label>
+    <label><input type="radio" name="contact" aria-label="Phone"> Phone</label>
+    <label><input type="radio" name="contact" aria-label="Post"> Post</label>
+  </fieldset>
+  <fieldset>
+    <legend>Documents submitted</legend>
+    <label><input type="checkbox" name="docs" aria-label="Passport"></label>
+    <label><input type="checkbox" name="docs" aria-label="Visa"></label>
+  </fieldset>
+  <label><input type="checkbox" aria-label="I agree to the terms"> I agree</label>
+  <div role="radiogroup" aria-label="Custom colour">
+    <div role="radio" aria-label="Red"></div>
+    <div role="radio" aria-label="Green"></div>
+  </div>
+  <div role="group" aria-label="Notifications">
+    <label><input type="checkbox" aria-label="Email alerts"></label>
+    <label><input type="checkbox" aria-label="SMS alerts"></label>
+  </div>
+</form>
+</body>
+</html>

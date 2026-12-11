@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Sathi AI — Step 7 dynamic page</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 24px auto; }
+  button { margin: 3px; padding: 6px 10px; }
+  .step { border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px; margin: 8px 0; }
+</style>
+</head>
+<body>
+<h1>Dynamic form scenarios</h1>
+<p>
+  <button id="add">Add field (after 1s)</button>
+  <button id="remove">Remove a field</button>
+  <button id="label">Change label text</button>
+  <button id="placeholder">Change placeholder</button>
+  <button id="options">Repopulate select options</button>
+  <button id="step2">Reveal step 2</button>
+  <button id="push">pushState navigation</button>
+</p>
+
+<form id="form">
+  <div class="step" id="step-1">
+    <h2>Step 1</h2>
+    <label for="name">Applicant name</label><input id="name">
+    <label for="note">Notes</label><input id="note" placeholder="Original placeholder">
+    <label for="city">City</label><select id="city"><option value="">Select...</option><option value="a">City A</option></select>
+    <div id="slot"></div>
+  </div>
+  <div class="step" id="step-2" style="display:none">
+    <h2>Step 2</h2>
+    <label for="passport">Passport number</label><input id="passport">
+  </div>
+</form>
+<pre id="route">Route: /step-1</pre>
+
+<script>
+const $ = (id) => document.getElementById(id)
+$('add').addEventListener('click', () => {
+  setTimeout(() => {
+    const label = document.createElement('label')
+    label.textContent = 'Added later'
+    const input = document.createElement('input')
+    input.id = 'added'
+    label.htmlFor = 'added'
+    $('slot').append(label, input)
+  }, 1000)
+})
+$('remove').addEventListener('click', () => $('note').remove())
+$('label').addEventListener('click', () => { document.querySelector('label[for="name"]').textContent = 'Renamed applicant' })
+$('placeholder').addEventListener('click', () => $('note').setAttribute('placeholder', 'Changed placeholder'))
+$('options').addEventListener('click', () => {
+  $('city').innerHTML = '<option value="">Select...</option><option value="b">City B</option><option value="c">City C</option>'
+})
+$('step2').addEventListener('click', () => {
+  $('step-1').style.display = 'none'
+  $('step-2').style.display = ''
+})
+$('push').addEventListener('click', () => {
+  history.pushState({}, '', '/step-2?ts=' + Date.now())
+  $('route').textContent = 'Route: ' + location.pathname + location.search
+})
+</script>
+</body>
+</html>

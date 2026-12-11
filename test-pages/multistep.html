@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Multi-step form — Sathi AI test</title>
+<style>.step{border:1px solid #e5e7eb;padding:12px;margin:8px 0;border-radius:8px}</style></head>
+<body>
+<h1>Three-step application</h1>
+<form>
+  <div class="step" id="step1"><h2>Step 1 — Personal</h2><label><input aria-label="First name"></label><label><input aria-label="Last name"></label></div>
+  <div class="step" id="step2" style="display:none"><h2>Step 2 — Address</h2><label><input aria-label="Street"></label><label><input aria-label="City"></label></div>
+  <div class="step" id="step3" style="display:none"><h2>Step 3 — Review</h2><label><input type="checkbox" aria-label="Confirm details"></label></div>
+</form>
+<button id="show2" type="button">Show step 2</button>
+<button id="show3" type="button">Show step 3</button>
+<button id="replace" type="button">Replace step 1 nodes</button>
+<script>
+const $ = (id) => document.getElementById(id)
+$('show2').onclick = () => { $('step1').style.display = 'none'; $('step2').style.display = '' }
+$('show3').onclick = () => { $('step2').style.display = 'none'; $('step3').style.display = '' }
+$('replace').onclick = () => {
+  const fresh = $('step1').cloneNode(true)
+  fresh.innerHTML = fresh.innerHTML.replace(/First name/g, 'Given name')
+  $('step1').replaceWith(fresh)
+}
+</script>
+</body>
+</html>

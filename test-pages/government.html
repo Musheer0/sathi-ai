@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Government application — Sathi AI test</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:960px;margin:24px auto;color:#1f2937}
+fieldset{margin:14px 0;padding:14px;border:1px solid #e5e7eb;border-radius:10px}
+legend{font-weight:700;color:#0d9488}
+label{display:inline-block;min-width:210px;margin:6px 10px 6px 0}
+.help-text{display:block;font-size:12px;color:#6b7280}
+table{border-collapse:collapse;width:100%;margin-top:8px}
+th,td{border:1px solid #e5e7eb;padding:5px;text-align:left}
+</style>
+</head>
+<body>
+<h1>Application form</h1>
+<form id="application">
+  <fieldset><legend>Personal Information</legend><label>Full name * <input name="full_name" required></label>
+<label>ಹೆಸರು (Kannada) * <input name="name_kn" required></label>
+<label>Date of birth * <input name="dateOfBirth" type="date" required></label>
+<label>Email <input name="email" type="email"></label>
+<label>Phone <input name="phone" type="tel"></label>
+<label>Alternate phone <input name="alt_phone" type="tel"></label>
+<label>Gender <select name="gender"><option value="">Select...</option><option value="f">Female</option><option value="m">Male</option></select></label>
+<label>Marital status <input name="marital" ></label>
+<label>Nationality <input name="nationality" ></label>
+<label>Religion <input name="religion" ></label>
+<label>Mother tongue <input name="mother_tongue" ></label>
+<label>Aadhaar number * <input name="aadhaar" inputmode="numeric" required></label>
+
+    <small class="help-text">Enter names exactly as they appear on your identity document.</small>
+  </fieldset>
+  <fieldset><legend>Parent / Guardian Details</legend><label>Father's name * <input name="father_name" required></label>
+<label>Mother's name * <input name="mother_name" required></label>
+<label>Guardian name <input name="guardian_name" ></label>
+<label>Guardian phone <input name="guardian_phone" type="tel"></label>
+<label>Guardian occupation <input name="guardian_occupation" ></label>
+<label>Annual income <input name="annual_income" type="number"></label>
+</fieldset>
+  <fieldset><legend>Address</legend><fieldset><legend>Permanent</legend><label>Street * <input name="permanent[street]" required></label>
+<label>City * <input name="permanent[city]" required></label>
+<label>State * <input name="permanent[state]" required></label>
+<label>PIN code * <input name="permanent[pin]" required></label>
+<label>District * <input name="permanent[district]" required></label>
+<label>Country * <input name="permanent[country]" required></label>
+</fieldset>
+<fieldset><legend>Communication</legend><label>Street * <input name="communication[street]" required></label>
+<label>City * <input name="communication[city]" required></label>
+<label>State * <input name="communication[state]" required></label>
+<label>PIN code * <input name="communication[pin]" required></label>
+<label>District * <input name="communication[district]" required></label>
+<label>Country * <input name="communication[country]" required></label>
+</fieldset>
+</fieldset>
+  <fieldset><legend>Education</legend>
+    <table><thead><tr><th>Qualification</th><th>Board</th><th>Year</th><th>Percentage</th></tr></thead>
+    <tbody><tr>
+    <td><input aria-label="Qualification 1"></td>
+    <td><input aria-label="Board 1"></td>
+    <td><input type="number" aria-label="Year 1"></td>
+    <td><input aria-label="Percentage 1"></td>
+  </tr>
+<tr>
+    <td><input aria-label="Qualification 2"></td>
+    <td><input aria-label="Board 2"></td>
+    <td><input type="number" aria-label="Year 2"></td>
+    <td><input aria-label="Percentage 2"></td>
+  </tr>
+<tr>
+    <td><input aria-label="Qualification 3"></td>
+    <td><input aria-label="Board 3"></td>
+    <td><input type="number" aria-label="Year 3"></td>
+    <td><input aria-label="Percentage 3"></td>
+  </tr>
+<tr>
+    <td><input aria-label="Qualification 4"></td>
+    <td><input aria-label="Board 4"></td>
+    <td><input type="number" aria-label="Year 4"></td>
+    <td><input aria-label="Percentage 4"></td>
+  </tr>
+<tr>
+    <td><input aria-label="Qualification 5"></td>
+    <td><input aria-label="Board 5"></td>
+    <td><input type="number" aria-label="Year 5"></td>
+    <td><input aria-label="Percentage 5"></td>
+  </tr>
+<tr>
+    <td><input aria-label="Qualification 6"></td>
+    <td><input aria-label="Board 6"></td>
+    <td><input type="number" aria-label="Year 6"></td>
+    <td><input aria-label="Percentage 6"></td>
+  </tr>
+<tr>
+    <td><input aria-label="Qualification 7"></td>
+    <td><input aria-label="Board 7"></td>
+    <td><input type="number" aria-label="Year 7"></td>
+    <td><input aria-label="Percentage 7"></td>
+  </tr>
+<tr>
+    <td><input aria-label="Qualification 8"></td>
+    <td><input aria-label="Board 8"></td>
+    <td><input type="number" aria-label="Year 8"></td>
+    <td><input aria-label="Percentage 8"></td>
+  </tr></tbody></table>
+  </fieldset>
+  <fieldset><legend>Category and Reservation</legend><label><input type="radio" name="category" value="general"> General </label>
+<label><input type="radio" name="category" value="obc"> OBC </label>
+<label><input type="radio" name="category" value="sc"> SC </label>
+<label><input type="radio" name="category" value="st"> ST </label>
+<label><input type="radio" name="category" value="ews"> EWS </label>
+<label><input type="radio" name="category" value="other"> Other </label>
+<label><input type="checkbox" name="reservation" aria-label="Physically handicapped"> Physically handicapped </label>
+<label><input type="checkbox" name="reservation" aria-label="Ex-serviceman"> Ex-serviceman </label>
+</fieldset>
+  <fieldset><legend>Documents</legend><label>Identity proof * <input type="file" name="identity_proof" required></label>
+<label>Address proof * <input type="file" name="address_proof" required></label>
+<label>Photo * <input type="file" name="photo" required></label>
+<label>Signature * <input type="file" name="signature" required></label>
+</fieldset>
+  <fieldset><legend>Declaration</legend>
+<label><input type="checkbox" name="declaration"> I declare the information is correct</label>
+<label>Place <input name="place"></label>
+<label>Date <input type="date" name="signed_date"></label>
+<label>Verify OTP <input name="otp" autocomplete="one-time-code" inputmode="numeric"></label>
+</fieldset>
+</form>
+</body>
+</html>

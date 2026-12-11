@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Sathi AI — Step 1 scan test page</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 900px; margin: 24px auto; color: #1f2937; }
+  fieldset { margin: 12px 0; padding: 12px; border: 1px solid #e5e7eb; border-radius: 8px; }
+  label { display: inline-block; margin: 6px 8px 6px 0; }
+  .hidden-box { display: none; }
+  .visually-hidden {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  .fake-check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+  .fake-check .box { width: 18px; height: 18px; border: 2px solid #0d9488; border-radius: 4px; }
+  .fake-check input:checked + .box { background: #0d9488; }
+  .sr-text { font-size: 13px; color: #6b7280; }
+</style>
+</head>
+<body>
+<h1>Step 1 — scanner eyeball page</h1>
+<p class="sr-text">Expected: 1 hidden and 4 push-button types absent; aria-hidden, display:none, inert and [hidden] elements flagged not visible; styled checkbox visible via its label; shadow-root input found; password listed with no value.</p>
+
+<fieldset>
+  <legend>Native controls</legend>
+  <label>Text <input id="t1" type="text" placeholder="Your name"></label>
+  <label>Email <input id="t2" type="email"></label>
+  <label>Password <input id="t3" type="password" value="secret-should-never-be-read"></label>
+  <label>Number <input id="t4" type="number"></label>
+  <label>Date <input id="t5" type="date"></label>
+  <label>Search <input id="t6" type="search"></label>
+  <label>URL <input id="t7" type="url"></label>
+  <label>Tel <input id="t8" type="tel"></label>
+  <label>Color <input id="t9" type="color"></label>
+  <label>Range <input id="t10" type="range"></label>
+  <label>File <input id="t11" type="file"></label>
+  <label>Read only <input id="t12" type="text" readonly value="readonly-value"></label>
+  <label>Disabled <input id="t13" type="text" disabled></label>
+  <label>Required <input id="t14" type="text" required></label>
+  <input id="t15" type="hidden">
+  <button id="b1" type="button">Button</button>
+  <input id="b2" type="submit" value="Submit">
+  <input id="b3" type="reset" value="Reset">
+  <input id="b4" type="image" src="data:," alt="Image button">
+</fieldset>
+
+<fieldset>
+  <legend>Invisible and excluded</legend>
+  <div class="hidden-box"><label>In display none <input id="i1"></label></div>
+  <div aria-hidden="true"><label>In aria-hidden <input id="i2"></label></div>
+  <div inert><label>In inert <input id="i3"></label></div>
+  <label>In [hidden] <input id="i4" hidden></label>
+  <label>Zero box <input id="i5" style="width:0;height:0"></label>
+</fieldset>
+
+<fieldset>
+  <legend>Styled checkbox and groups</legend>
+  <label class="fake-check">
+    <input id="c1" type="checkbox" class="visually-hidden">
+    <span class="box"></span> Custom checkbox (styled-hidden input + visible label)
+  </label>
+  <label><input id="c2" type="checkbox"> Plain checkbox</label>
+  <label><input type="radio" name="contact" value="email"> Email</label>
+  <label><input type="radio" name="contact" value="phone"> Phone</label>
+  <div role="radiogroup" aria-label="Custom radios">
+    <div role="radio" aria-checked="false" tabindex="0">Option A</div>
+    <div role="radio" aria-checked="false" tabindex="-1">Option B</div>
+  </div>
+</fieldset>
+
+<fieldset>
+  <legend>Select, textarea, custom</legend>
+  <label>Select
+    <select id="s1">
+      <option value="">Select...</option>
+      <option value="ka">Kannada</option>
+      <option value="hi">Hindi</option>
+    </select>
+  </label>
+  <label>Notes <textarea id="ta1" placeholder="Anything else?">typed text never read</textarea></label>
+  <div id="custom-text" role="textbox" contenteditable="true" aria-label="Custom textbox">editable text never read</div>
+  <div role="combobox" aria-label="Wrapped native select">
+    <select id="s2"><option value="a">A</option><option value="b">B</option></select>
+  </div>
+  <div id="shadow-host"></div>
+  <script>
+    const host = document.getElementById('shadow-host')
+    const root = host.attachShadow({ mode: 'open' })
+    root.innerHTML = '<label>Shadow input <input id="shadow-input" type="text"></label>'
+  </script>
+  <p class="sr-text">iframe is unsupported in Phase 1: <iframe src="about:blank" title="unsupported"></iframe></p>
+</fieldset>
+
+<fieldset>
+  <legend>Label-resolution cases</legend>
+  <div><input id="u1"></div>
+  <input id="u2" placeholder="Placeholder only">
+  <input id="u3" name="applicant[dob]">
+  <div><span>Nearby contextual text</span><input id="u4"></div>
+  <table>
+    <tbody>
+      <tr><th>Table label</th><td><input id="u5"></td></tr>
+      <tr><th>Another row</th><td><input id="u6"></td></tr>
+    </tbody>
+  </table>
+  <span id="multi-a">Multiple one</span><span id="multi-b">Multiple two</span>
+  <input id="u7" aria-labelledby="multi-b multi-a">
+</fieldset>
+
+<script type="module">
+  // No values are read here either; only the count is reported for eyeballing.
+  console.info('[test-page] step1 controls rendered')
+</script>
+</body>
+</html>

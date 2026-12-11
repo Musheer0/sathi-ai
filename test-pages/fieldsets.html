@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Nested fieldsets — Sathi AI test</title></head>
+<body>
+<h1>Fieldsets</h1>
+<form>
+  <fieldset>
+    <legend>Address</legend>
+    <label><input name="address[line1]" aria-label="Address line 1"></label>
+    <fieldset>
+      <legend>Permanent</legend>
+      <label><input name="permanent[city]" aria-label="Permanent city"></label>
+      <label><input name="permanent[pin]" aria-label="Permanent PIN"></label>
+    </fieldset>
+    <fieldset>
+      <legend>Communication</legend>
+      <label><input name="comm[city]" aria-label="Communication city"></label>
+    </fieldset>
+  </fieldset>
+  <fieldset>
+    <legend>Contact</legend>
+    <label><input type="tel" name="phone" aria-label="Phone"></label>
+  </fieldset>
+</form>
+</body>
+</html>

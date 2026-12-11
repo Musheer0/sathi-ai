@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Sathi AI — Step 5 highlight page</title>
+<style>
+  body { margin: 0; font-family: system-ui, sans-serif; color: #1f2937; }
+  .spacer { height: 900px; background: linear-gradient(#f8fafc, #eef2ff); }
+  .header { position: sticky; top: 0; z-index: 5; padding: 12px 20px; background: #0f766e; color: white; }
+  main { max-width: 840px; margin: 0 auto; padding: 24px; }
+  .scroll-box { height: 140px; overflow: auto; border: 2px solid #cbd5e1; padding: 12px; border-radius: 8px; }
+  .scroll-box .inside { height: 700px; padding-top: 320px; }
+  .transformed { transform: translateX(24px) scale(1.02); transform-origin: top left; border: 1px dashed #6366f1; padding: 12px; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; opacity: 0; clip: rect(0 0 0 0); }
+  .checkbox-line { display: inline-flex; align-items: center; gap: 8px; padding: 8px; border: 1px solid #e5e7eb; border-radius: 6px; }
+  label { display: block; margin: 10px 0 4px; }
+  input, select { padding: 6px 8px; min-width: 220px; }
+</style>
+</head>
+<body>
+<div class="header">Sticky overlapping header</div>
+<main>
+  <h1>Highlight stress page</h1>
+  <label for="normal">Normal input</label>
+  <input id="normal" type="text" placeholder="Hover a row in the panel">
+
+  <h2>Inside an overflow:auto container</h2>
+  <div class="scroll-box">
+    <div class="inside">
+      <label for="inner">Inner field</label>
+      <input id="inner" type="email">
+    </div>
+  </div>
+
+  <h2>Inside a transformed parent</h2>
+  <div class="transformed">
+    <label for="transformed">Transformed field</label>
+    <input id="transformed" type="text">
+  </div>
+
+  <h2>Tiny custom checkbox</h2>
+  <label class="checkbox-line">
+    <input id="tiny" type="checkbox" class="visually-hidden"> <span>Accept the terms and conditions</span>
+  </label>
+
+  <fieldset>
+    <legend>Contact preference</legend>
+    <label><input type="radio" name="contact" aria-label="Email"> Email</label>
+    <label><input type="radio" name="contact" aria-label="Phone"> Phone</label>
+  </fieldset>
+
+  <div class="spacer">Scroll this tall page while a field is highlighted.</div>
+  <label for="bottom">Bottom field</label>
+  <input id="bottom" type="text">
+  <div style="height:900px"></div>
+</main>
+</body>
+</html>
