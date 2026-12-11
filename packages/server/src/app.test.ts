@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { app } from './app.js'
+import { createApp } from './app.js'
 import { resetRateLimitsForTest } from './rateLimit.js'
 
 const installId = '9cbe05d6-d149-4e4b-b8ab-6e8c1fd7fb05'
@@ -19,12 +19,19 @@ const requestBody = {
   settings: { language: 'auto', webSearch: false },
 }
 
+const app = createApp(async (_request, emit, signal) => {
+  if (signal.aborted) return
+  await emit({ type: 'status', text: 'Preparing your answer…' })
+  await emit({ type: 'text_delta', text: 'hello' })
+  await emit({ type: 'done' })
+})
+
 afterEach(() => {
   resetRateLimitsForTest()
   vi.restoreAllMocks()
 })
 
-describe('agent stub endpoint', () => {
+describe('agent endpoint', () => {
   it('streams status, text, and done events', async () => {
     const response = await app.request('/v1/agent/chat', {
       method: 'POST',
@@ -72,4 +79,5 @@ describe('agent stub endpoint', () => {
     })
     expect(log.mock.calls.flat().join(' ')).not.toContain('secret-user-message')
   })
+
 })

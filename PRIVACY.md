@@ -17,12 +17,13 @@ The only thing added to a page is an overlay used to highlight a field. No
 analytics are collected.
 
 **Assistant data flow:** when you choose to ask the assistant, the side panel
-will send a structured page snapshot and your question directly to the Sathi
-server over HTTPS. Field values are never included. Sensitive fields are shared
-as a reference, label and type only. Filled/empty and invalid status are
-booleans for non-sensitive fields only. Search terms may be sent to Firecrawl
-when web search is enabled; never your form answers. Web pages and search
-results are treated as untrusted text.
+sends a structured page snapshot and your question to the Sathi server over
+HTTPS. The server forwards that request to the configured Groq or Gemini model;
+the provider key is kept on the server. Field values are never included.
+Sensitive fields are shared as a reference, label and type only. Filled/empty
+and invalid status are booleans for non-sensitive fields only. When web search
+is enabled, generic search terms may be sent to Firecrawl, never your form
+answers. Web pages and search results are treated as untrusted text.
 
 The extension creates one random UUID (`X-Sathi-Install-Id`) and stores it in
 `chrome.storage.local` to enforce abuse limits. It is not personal data and is
@@ -30,5 +31,5 @@ not used for analytics. Chat history is kept only in memory and is cleared when
 the side panel closes. Settings and this install ID are the only persisted
 assistant data.
 
-The current server endpoint is an integration stub; the assistant transport is
-not yet connected in this workspace step.
+The streaming agent endpoint is implemented. The full in-panel assistant UI and
+web-search tools are still being built.
