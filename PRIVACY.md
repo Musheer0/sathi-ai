@@ -7,15 +7,28 @@ labels, field types, flags such as required/disabled, and the option labels of
 dropdowns. We also read the page title and address so the panel can show which
 page you are on.
 
-**What we never read:** what you type, select or check. We never read input
-values, checkbox state, text area content, or contenteditable content. Password,
-one-time-code and payment fields are marked "sensitive" so future features can
-refuse them.
+**What we never read or send:** the contents of what you type, select, or check.
+For non-sensitive fields, a future assistant request may include only a boolean
+filled/empty and invalid/valid status. Password, one-time-code and payment fields
+are marked "sensitive" and are excluded from those status flags.
 
-**What we never do:** no AI calls, no backend, no network requests, no analytics,
-no autofill, and no changes to the website. The only thing we add to a page is an
-invisible overlay used to highlight a field you point at.
+**What we never do:** Sathi never fills, clicks, submits or types into the page.
+The only thing added to a page is an overlay used to highlight a field. No
+analytics are collected.
 
-**Where data goes:** nowhere outside your browser. Field metadata travels only
-between the page, the background service worker and the side panel. Nothing is
-stored on disk and nothing is sent to us or to any server.
+**Assistant data flow:** when you choose to ask the assistant, the side panel
+will send a structured page snapshot and your question directly to the Sathi
+server over HTTPS. Field values are never included. Sensitive fields are shared
+as a reference, label and type only. Filled/empty and invalid status are
+booleans for non-sensitive fields only. Search terms may be sent to Firecrawl
+when web search is enabled; never your form answers. Web pages and search
+results are treated as untrusted text.
+
+The extension creates one random UUID (`X-Sathi-Install-Id`) and stores it in
+`chrome.storage.local` to enforce abuse limits. It is not personal data and is
+not used for analytics. Chat history is kept only in memory and is cleared when
+the side panel closes. Settings and this install ID are the only persisted
+assistant data.
+
+The current server endpoint is an integration stub; the assistant transport is
+not yet connected in this workspace step.

@@ -6,6 +6,7 @@ import { PageInfo } from './components/PageInfo'
 import { SearchBox } from './components/SearchBox'
 import { useFieldInteraction } from './hooks/useFieldInteraction'
 import { usePageSnapshot, type SnapshotStatus } from './hooks/usePageSnapshot'
+import { testAgentServer } from './api/agentClient'
 
 const DEV_STATES = new Set(['loading', 'empty', 'restricted', 'error'])
 
@@ -18,14 +19,25 @@ export function App() {
   const controller = usePageSnapshot()
   const interaction = useFieldInteraction(controller)
   const [query, setQuery] = useState('')
+  const [serverTest, setServerTest] = useState('')
   const onQueryChange = useCallback((value: string) => setQuery(value), [])
   const status = devStatus() ?? controller.status
   const snapshot = controller.snapshot
   const sections = status === 'ready' ? (snapshot?.sections ?? []) : []
+  const onTestServer = useCallback(async () => {
+    if (!snapshot) return
+    setServerTest('Testing server…')
+    try {
+      setServerTest(await testAgentServer(snapshot))
+    } catch (error: unknown) {
+      setServerTest(error instanceof Error ? error.message : 'Server test failed')
+    }
+  }, [snapshot])
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-sathi-bg text-sathi-text">
-      <Header status={status} onRescan={controller.rescan} />
+      <Header status={status} onRescan={controller.rescan} onTestServer={onTestServer} />
+      {serverTest && <p role="status" className="border-b border-sathi-border px-3 py-1 text-xs">{serverTest}</p>}
       {snapshot && (
         <PageInfo
           hostname={controller.info?.hostname ?? snapshot.hostname}

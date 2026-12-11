@@ -1,16 +1,18 @@
-# Sathi AI (Phase 1)
+# Sathi AI
 
-Manifest V3 Chrome extension: native side panel + page form-field detection.
+Manifest V3 Chrome extension with a native side panel and page form-field detection.
 
-## Install
+## Build and load the extension
 
 ```bash
 pnpm install
-pnpm generate:icons
+pnpm --filter @sathi/extension generate:icons
 pnpm build
 ```
 
-Then open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select `dist/`.
+Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select `packages/extension/dist/`.
+
+The workspace has `packages/extension`, `packages/server`, and `packages/shared`. The server chat endpoint is currently an SSE stub; the extension has a development-only server test button. Copy `packages/server/.env.example` to `packages/server/.env` and set `EXTENSION_ID` to the ID shown on `chrome://extensions` so the server accepts the unpacked extension origin. Copy `packages/extension/.env.example` to `packages/extension/.env.local` to override the development server origin.
 
 Clicking the toolbar icon opens the side panel. Visiting any page logs a one-time `[Sathi AI] content script ready` line in that page's DevTools console.
 
