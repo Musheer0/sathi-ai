@@ -5,6 +5,7 @@ import type { SnapshotStatus } from '../hooks/usePageSnapshot'
 import type { AssistantLanguage } from '../api/settings'
 import type { AssistantSource, AssistantUiMessage } from '../assistantTypes'
 import { assistantStrings, quickSuggestions } from '../i18n'
+import { MarkdownContent } from './MarkdownContent'
 
 const KIND_CLASS: Record<HighlightInstruction['kind'], string> = {
   focus: 'border-indigo-200 bg-indigo-50 text-indigo-800',
@@ -304,7 +305,9 @@ function Message({
         isUser ? 'rounded-br-sm bg-indigo-600 text-white' : 'rounded-bl-sm border border-sathi-border bg-white text-sathi-text'
       }`}>
         {message.content ? (
-          <p className="whitespace-pre-wrap break-words">{message.content}</p>
+          message.role === 'assistant'
+            ? <MarkdownContent content={message.content} />
+            : <p className="whitespace-pre-wrap break-words">{message.content}</p>
         ) : message.streaming ? (
           <p className="flex items-center gap-2 text-sathi-muted"><LoaderCircle size={14} className="animate-spin" /> Sathi is thinking…</p>
         ) : null}
