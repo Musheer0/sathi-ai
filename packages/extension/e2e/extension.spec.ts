@@ -107,3 +107,33 @@ test('SPA navigation triggers a fresh snapshot', async ({ context, extensionId, 
   await page.getByRole('button', { name: 'pushState navigation' }).click()
   await expect(panel.getByTestId('hostname')).toHaveAttribute('title', /\/step-2/)
 })
+
+test('assistant settings and fields remain usable at narrow panel widths', async ({ context, extensionId }) => {
+  const tabId = await tabIdFor(context, extensionId, '/test-pages/simple.html')
+  const panel = await openPanel(context, extensionId, tabId)
+  await expect(panel.getByTestId('status')).toHaveText('Ready')
+  await panel.setViewportSize({ width: 400, height: 760 })
+
+  await panel.getByRole('button', { name: 'Collapse all' }).click()
+  await panel.getByRole('tab', { name: 'Assistant' }).click()
+  await expect(panel.getByRole('heading', { name: 'What can I help with?' })).toBeVisible()
+
+  await panel.getByRole('button', { name: 'Settings' }).click()
+  const dialog = panel.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  await dialog.getByLabel('Language').selectOption('kn')
+  await expect(panel.getByRole('tab', { name: 'ಸಹಾಯಕ' })).toBeVisible()
+  await panel.keyboard.press('Escape')
+  await expect(panel.getByRole('button', { name: 'ಸೆಟ್ಟಿಂಗ್‌ಗಳು' })).toBeFocused()
+
+  for (const width of [320, 400, 480]) {
+    await panel.setViewportSize({ width, height: 760 })
+    await panel.getByRole('tab', { name: 'ಸಹಾಯಕ' }).click()
+    const overflows = await panel.evaluate(() =>
+      document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    )
+    expect(overflows, `unexpected horizontal overflow at ${width}px`).toBe(false)
+    await panel.getByRole('tab', { name: 'ಫೀಲ್ಡ್‌ಗಳು' }).click()
+    await expect(panel.getByRole('button', { name: 'Expand all' })).toBeVisible()
+  }
+})

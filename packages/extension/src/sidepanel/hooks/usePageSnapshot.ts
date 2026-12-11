@@ -47,6 +47,7 @@ export interface PageSnapshotController {
   reason: string
   info: PageInfo | null
   activeTabId: number | null
+  navigationVersion: number
   hoveredFromPage: string | null
   activeField: string | null
   tourState: { index: number; total: number; ref: string } | null
@@ -55,12 +56,20 @@ export interface PageSnapshotController {
   clearHighlight: () => void
   clearPinned: () => void
   focusField: (fieldId: string) => void
+  pinField: (fieldId: string, scroll?: boolean) => void
   setAgentHighlights: (
     items: HighlightInstruction[],
     mode: 'set' | 'tour',
     scroll?: boolean,
   ) => Promise<HighlightApplicationResult | null>
+  setAgentHighlightsForTab: (
+    tabId: number,
+    items: HighlightInstruction[],
+    mode: 'set' | 'tour',
+    scroll?: boolean,
+  ) => Promise<HighlightApplicationResult>
   clearAgentHighlights: () => void
+  clearAgentHighlightsForTab: (tabId: number) => void
   tourNext: () => void
   tourPrevious: () => void
   exitTour: () => void
@@ -68,6 +77,7 @@ export interface PageSnapshotController {
 
 export function usePageSnapshot(): PageSnapshotController {
   const [activeTabId, setActiveTabId] = useState<number | null>(null)
+  const [navigationVersion, setNavigationVersion] = useState(0)
   const [store, setStore] = useState<Map<number, PageSnapshot>>(() => new Map())
   const [status, setStatus] = useState<SnapshotStatus>('loading')
   const [reason, setReason] = useState('')
@@ -195,7 +205,10 @@ export function usePageSnapshot(): PageSnapshotController {
           if (message.tabId !== active) void switchTab(message.tabId, message.url)
           return
         case 'PAGE_NAVIGATED':
-          if (message.tabId === active) void refresh(message.tabId, message.url)
+          if (message.tabId === active) {
+            setNavigationVersion((version) => version + 1)
+            void refresh(message.tabId, message.url)
+          }
           return
         case 'PAGE_SNAPSHOT_UPDATED': {
           const senderTabId = sender.tab?.id
@@ -272,13 +285,24 @@ export function usePageSnapshot(): PageSnapshotController {
     void sendToTab(tabId, { type: 'FOCUS_FIELD', fieldId, origin: 'panel' }).catch(() => undefined)
   }, [])
 
-  const setAgentHighlights = useCallback((
+  const pinField = useCallback((fieldId: string, scroll = true) => {
+    const tabId = activeRef.current
+    if (tabId === null) return
+    void sendToTab(tabId, {
+      type: 'HIGHLIGHT_FIELD',
+      fieldId,
+      mode: 'pin',
+      scroll,
+      origin: 'panel',
+    }).catch(() => undefined)
+  }, [])
+
+  const setAgentHighlightsForTab = useCallback((
+    tabId: number,
     items: HighlightInstruction[],
     mode: 'set' | 'tour',
     scroll = false,
-  ): Promise<HighlightApplicationResult | null> => {
-    const tabId = activeRef.current
-    if (tabId === null) return Promise.resolve(null)
+  ): Promise<HighlightApplicationResult> => {
     return sendToTabWithResponse(
       tabId,
       { type: 'HIGHLIGHT_FIELDS', items, mode, scroll, origin: 'panel' },
@@ -286,11 +310,25 @@ export function usePageSnapshot(): PageSnapshotController {
     )
   }, [])
 
+  const clearAgentHighlightsForTab = useCallback((tabId: number) => {
+    void sendToTab(tabId, { type: 'CLEAR_AGENT_HIGHLIGHTS', origin: 'panel' }).catch(() => undefined)
+  }, [])
+
+  const setAgentHighlights = useCallback((
+    items: HighlightInstruction[],
+    mode: 'set' | 'tour',
+    scroll = false,
+  ): Promise<HighlightApplicationResult | null> => {
+    const tabId = activeRef.current
+    if (tabId === null) return Promise.resolve(null)
+    return setAgentHighlightsForTab(tabId, items, mode, scroll)
+  }, [setAgentHighlightsForTab])
+
   const clearAgentHighlights = useCallback(() => {
     const tabId = activeRef.current
     if (tabId === null) return
-    void sendToTab(tabId, { type: 'CLEAR_AGENT_HIGHLIGHTS', origin: 'panel' }).catch(() => undefined)
-  }, [])
+    clearAgentHighlightsForTab(tabId)
+  }, [clearAgentHighlightsForTab])
 
   const tourNext = useCallback(() => {
     const tabId = activeRef.current
@@ -316,6 +354,7 @@ export function usePageSnapshot(): PageSnapshotController {
     reason,
     info,
     activeTabId,
+    navigationVersion,
     hoveredFromPage,
     activeField,
     tourState,
@@ -324,8 +363,11 @@ export function usePageSnapshot(): PageSnapshotController {
     clearHighlight,
     clearPinned,
     focusField,
+    pinField,
     setAgentHighlights,
+    setAgentHighlightsForTab,
     clearAgentHighlights,
+    clearAgentHighlightsForTab,
     tourNext,
     tourPrevious,
     exitTour,

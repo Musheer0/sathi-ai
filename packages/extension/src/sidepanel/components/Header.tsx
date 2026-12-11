@@ -1,10 +1,14 @@
 import { RotateCw, Settings2, Wifi } from 'lucide-react'
+import type { RefObject } from 'react'
 import type { SnapshotStatus } from '../hooks/usePageSnapshot'
 
 interface HeaderProps {
   status: SnapshotStatus
   onRescan: () => void
   onTestServer: () => void
+  onOpenSettings: () => void
+  settingsLabel: string
+  settingsButtonRef: RefObject<HTMLButtonElement>
 }
 
 const STATUS_LABEL: Record<SnapshotStatus, string> = {
@@ -23,7 +27,9 @@ const STATUS_CLASS: Record<SnapshotStatus, string> = {
   error: 'bg-rose-50 text-rose-700 ring-rose-200',
 }
 
-export function Header({ status, onRescan, onTestServer }: HeaderProps) {
+export function Header({
+  status, onRescan, onTestServer, onOpenSettings, settingsLabel, settingsButtonRef,
+}: HeaderProps) {
   const spinning = status === 'loading'
   return (
     <header className="flex items-center gap-2 border-b border-sathi-border bg-white px-3 py-2.5">
@@ -62,9 +68,15 @@ export function Header({ status, onRescan, onTestServer }: HeaderProps) {
         >
           <RotateCw size={16} className={spinning ? 'animate-spin' : ''} />
         </button>
-        <span title="Coming soon" aria-label="Settings, coming soon" className="rounded-lg p-2 text-slate-300" aria-disabled="true">
+        <button
+          ref={settingsButtonRef}
+          type="button"
+          onClick={onOpenSettings}
+          aria-label={settingsLabel}
+          className="rounded-lg p-2 text-sathi-muted hover:bg-slate-100 hover:text-sathi-text focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sathi-accent"
+        >
           <Settings2 size={16} />
-        </span>
+        </button>
       </div>
     </header>
   )
