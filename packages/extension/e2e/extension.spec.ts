@@ -125,10 +125,14 @@ test('assistant settings and fields remain usable at narrow panel widths', async
   await expect(panel.getByRole('tab', { name: 'ಸಹಾಯಕ' })).toBeVisible()
   await panel.keyboard.press('Escape')
   await expect(panel.getByRole('button', { name: 'ಸೆಟ್ಟಿಂಗ್‌ಗಳು' })).toBeFocused()
+  const composer = panel.getByRole('textbox', { name: 'ಸಾಥಿಗೆ ಸಂದೇಶ' })
+  await expect(composer).toBeEnabled()
+  await composer.fill('Draft remains available')
 
   for (const width of [320, 400, 480]) {
     await panel.setViewportSize({ width, height: 760 })
     await panel.getByRole('tab', { name: 'ಸಹಾಯಕ' }).click()
+    await expect(composer).toHaveValue('Draft remains available')
     const overflows = await panel.evaluate(() =>
       document.documentElement.scrollWidth > document.documentElement.clientWidth,
     )

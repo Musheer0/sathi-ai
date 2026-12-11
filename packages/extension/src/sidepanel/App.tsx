@@ -6,13 +6,12 @@ import { PageInfo } from './components/PageInfo'
 import { SearchBox } from './components/SearchBox'
 import { AssistantView } from './components/AssistantView'
 import { SettingsDialog } from './components/SettingsDialog'
-import type { AssistantUiMessage } from './assistantTypes'
 import { assistantStrings } from './i18n'
 import { useFieldInteraction } from './hooks/useFieldInteraction'
 import { usePageSnapshot, type SnapshotStatus } from './hooks/usePageSnapshot'
+import { useAssistant } from './hooks/useAssistant'
 import { useAssistantSettings } from './hooks/useAssistantSettings'
 import { testAgentServer } from './api/agentClient'
-import type { HighlightInstruction } from '@sathi/shared'
 
 const DEV_STATES = new Set(['loading', 'empty', 'restricted', 'error'])
 
@@ -29,24 +28,11 @@ export function App() {
   const [query, setQuery] = useState('')
   const [serverTest, setServerTest] = useState('')
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [messages, setMessages] = useState<AssistantUiMessage[]>([])
-  const [agentHighlightsActive, setAgentHighlightsActive] = useState(false)
   const settingsButtonRef = useRef<HTMLButtonElement>(null)
   const onQueryChange = useCallback((value: string) => setQuery(value), [])
   const strings = assistantStrings(settingsController.settings.language)
   const status = devStatus() ?? controller.status
-  const applyHighlights = useCallback(async (
-    items: HighlightInstruction[],
-    mode: 'set' | 'tour',
-  ) => {
-    const result = await controller.setAgentHighlights(items, mode, mode === 'tour')
-    if (result?.applied.length) setAgentHighlightsActive(true)
-  }, [controller.setAgentHighlights])
-  const onNewChat = useCallback(() => {
-    setMessages([])
-    controller.clearAgentHighlights()
-    setAgentHighlightsActive(false)
-  }, [controller.clearAgentHighlights])
+  const assistant = useAssistant(controller, settingsController.settings, activePanel, status)
   const snapshot = controller.snapshot
   const sections = status === 'ready' ? (snapshot?.sections ?? []) : []
   const fieldLabels = useMemo(() => new Map(
@@ -158,23 +144,23 @@ export function App() {
             language={settingsController.settings.language}
             status={status}
             reason={controller.reason}
-            messages={messages}
-            streaming={false}
-            statusText=""
+            messages={assistant.messages}
+            streaming={assistant.streaming}
+            statusText={assistant.statusText}
             hasHighlightedField={Boolean(controller.activeField || interaction.selectedId)}
-            hasActiveHighlights={agentHighlightsActive}
+            hasActiveHighlights={assistant.hasActiveHighlights}
             fieldLabels={fieldLabels}
             tourState={controller.tourState}
-            onNewChat={onNewChat}
+            onSend={assistant.send}
+            onStop={assistant.stop}
+            onNewChat={assistant.newChat}
+            onRetry={assistant.retry}
             onHoverField={controller.highlight}
             onClearHover={controller.clearHighlight}
             onPinField={controller.pinField}
-            onShowAll={(items) => { void applyHighlights(items, 'set') }}
-            onStartTour={(items) => { void applyHighlights(items, 'tour') }}
-            onClearHighlights={() => {
-              controller.clearAgentHighlights()
-              setAgentHighlightsActive(false)
-            }}
+            onShowAll={(items) => assistant.applyHighlights(items, 'set')}
+            onStartTour={(items) => assistant.applyHighlights(items, 'tour')}
+            onClearHighlights={assistant.clearHighlights}
             onTourPrevious={controller.tourPrevious}
             onTourNext={controller.tourNext}
             onExitTour={controller.exitTour}
