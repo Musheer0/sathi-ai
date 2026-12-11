@@ -17,28 +17,21 @@ const MAX_INSTRUCTIONS = 3000
 const MAX_CONTEXT_ITEMS = 40
 const HELP_PATTERN = /help|hint|instruction|note|alert|info|notice|guideline/i
 const STEP_PATTERN = /\b(?:step|page)\s+\d{1,2}\s+(?:of|\/)\s+\d{1,2}\b/i
+const EDITABLE_TEXT_SELECTOR =
+  '[contenteditable]:not([contenteditable="false"]),[role="textbox"],[role="combobox"],[role="listbox"],[role="searchbox"],[role="spinbutton"]'
 
-function isContentEditable(element: Element): boolean {
-  return element.closest('[contenteditable]:not([contenteditable="false"])') !== null
+function isEditable(element: Element): boolean {
+  return element.closest(EDITABLE_TEXT_SELECTOR) !== null
 }
 
 function visibleText(element: Element, maxLength: number): string {
-  if (!isVisible(element) || isContentEditable(element)) return ''
+  if (!isVisible(element) || isEditable(element)) return ''
   const clone = element.cloneNode(true) as Element
   clone.querySelectorAll(
-    'input,textarea,select,script,style,[contenteditable]:not([contenteditable="false"]),[aria-hidden="true"],[hidden]',
+    `input,textarea,select,script,style,${EDITABLE_TEXT_SELECTOR},[aria-hidden="true"],[hidden]`,
   ).forEach((child) => child.remove())
   const clean = redactUntrustedText((clone.textContent ?? '').replace(/\s+/gu, ' ').trim())
   return clean.length > maxLength ? `${clean.slice(0, maxLength - 1)}…` : clean
-}
-
-function nearForm(element: Element, maxLevels: number): boolean {
-  let current: Element | null = element
-  for (let level = 0; current && level <= maxLevels; level += 1) {
-    if (current.matches('form,fieldset')) return true
-    current = current.parentElement
-  }
-  return false
 }
 
 function addUnique(items: string[], text: string, maxCount: number): void {
@@ -74,16 +67,29 @@ export function getPageContext(): PageContext {
     const role = element.getAttribute('role') ?? ''
     if (HELP_PATTERN.test(className) || HELP_PATTERN.test(role)) addInstruction(element)
   }
+  for (const element of Array.from(document.querySelectorAll(
+    'p,li,article,dialog,[role="dialog"],[role="alert"],[role="status"],[class*="modal" i],[class*="card" i]',
+  ))) {
+    addInstruction(element)
+  }
   for (const paragraph of Array.from(document.querySelectorAll('p'))) {
     const text = visibleText(paragraph, 301)
-    if (text.length >= 20 && text.length <= 300 && nearForm(paragraph, 2)) addInstruction(paragraph)
+    if (text.length >= 20 && text.length <= 300) addInstruction(paragraph)
   }
 
   const buttons: string[] = []
-  for (const element of Array.from(document.querySelectorAll('button,a,[role="button"],input[type="submit"],input[type="button"]'))) {
-    if (!nearForm(element, 2)) continue
-    const text = visibleText(element, 200) || redactUntrustedText(element.getAttribute('aria-label') ?? '').trim()
-    if (/\b(?:submit|next|back|save|upload)\b/i.test(text)) addUnique(buttons, text, MAX_CONTEXT_ITEMS)
+  for (const element of Array.from(document.querySelectorAll(
+    'button,a,[role="button"],[role="link"],input[type="submit"],input[type="button"],[onclick]',
+  ))) {
+    const labelFallback = [
+      element.getAttribute('aria-label'),
+      element.getAttribute('title'),
+      element.matches('input[type="submit"],input[type="button"]')
+        ? element.getAttribute('value')
+        : null,
+    ].find((value) => value?.trim())
+    const text = visibleText(element, 200) || redactUntrustedText(labelFallback ?? '').trim()
+    addUnique(buttons, text, MAX_CONTEXT_ITEMS)
   }
 
   let stepIndicator: string | undefined

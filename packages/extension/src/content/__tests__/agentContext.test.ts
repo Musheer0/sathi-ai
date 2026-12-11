@@ -211,8 +211,50 @@ describe('agent browser context privacy', () => {
     document.body.innerHTML = `
       <form>
         <div class="help">Read the <span contenteditable="true">PRIVATE_TYPED_TEXT</span> instructions.</div>
+        <div class="modal">
+          <p>Contactless services are available from this dialog.</p>
+          <div role="textbox">PRIVATE_ROLE_TEXTBOX_VALUE</div>
+          <div role="searchbox">PRIVATE_ROLE_SEARCHBOX_VALUE</div>
+        </div>
       </form>`
-    expect(JSON.stringify(getPageContext())).not.toContain('PRIVATE_TYPED_TEXT')
+    const context = JSON.stringify(getPageContext())
+    expect(context).not.toContain('PRIVATE_TYPED_TEXT')
+    expect(context).not.toContain('PRIVATE_ROLE_TEXTBOX_VALUE')
+    expect(context).not.toContain('PRIVATE_ROLE_SEARCHBOX_VALUE')
+  })
+
+  it('captures visible page details and actions outside forms', () => {
+    document.body.innerHTML = `
+      <div class="modal" role="dialog">
+        <h2>Contactless Licence Services</h2>
+        <p>Contactless (eKYC) services are available here.</p>
+        <button>UPDATION OF MOBILE NUMBER IN LL/DL/CL</button>
+        <button>DRIVING TRAINING FROM ADTC</button>
+        <button>Skip</button>
+      </div>
+      <main>
+        <p>For help, contact help@example.gov.in or call 9876543210.</p>
+        <a href="/dl-extract">DL Extract</a>
+        <div role="button">Fee Payments</div>
+        <div onclick="return false">Vehicle Services</div>
+        <input type="button" value="Print Application Forms">
+      </main>`
+
+    const context = getPageContext()
+
+    expect(context.headings).toContain('Contactless Licence Services')
+    expect(context.instructions).toContain('Contactless (eKYC) services are available here.')
+    expect(JSON.stringify(context)).not.toContain('help@example.gov.in')
+    expect(JSON.stringify(context)).not.toContain('9876543210')
+    expect(context.buttons).toEqual([
+      'UPDATION OF MOBILE NUMBER IN LL/DL/CL',
+      'DRIVING TRAINING FROM ADTC',
+      'Skip',
+      'DL Extract',
+      'Fee Payments',
+      'Vehicle Services',
+      'Print Application Forms',
+    ])
   })
 
   it('caps individual and aggregate visible instructions', () => {

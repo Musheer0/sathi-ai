@@ -5,12 +5,18 @@ Sathi AI helps you see what form fields are on a web page.
 **What we read:** the visible structure of form fields — their labels, help-text
 labels, field types, flags such as required/disabled, and the option labels of
 dropdowns. We also read the page title and address so the panel can show which
-page you are on.
+page you are on. When you ask the assistant a question, it additionally gets
+bounded visible page context such as headings, short text blocks, and visible
+button and link labels, so it can answer questions about the page's options.
+This context is capped, and obvious email, phone, date-like and long-number
+patterns are redacted.
 
-**What we never send:** the actual contents of what you type, select, or check.
-For non-sensitive fields, the content script derives only a boolean filled/empty
-and invalid/valid status locally. Password, one-time-code, payment and
-ID-like fields are marked "sensitive" and are excluded from those status flags.
+**What we never send:** the actual contents of form controls that you type,
+select, or check. Text inside input, select, textarea, editable, and custom
+textbox controls is excluded. For non-sensitive fields, the content script
+derives only a boolean filled/empty and invalid/valid status locally. Password,
+one-time-code, payment and ID-like fields are marked "sensitive" and are
+excluded from those status flags.
 
 **What we never do:** Sathi never fills, clicks, submits or types into the page.
 The only thing added to a page is an overlay used to highlight a field. No
