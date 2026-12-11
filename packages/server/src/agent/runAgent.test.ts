@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { AgentEvent, AgentRequest } from '@sathi/shared'
 import { runAgent } from './runAgent.js'
 import type { ModelProvider, ModelToolCall, ModelTurnInput } from './types.js'
+import type { WebSearchService } from './search.js'
 
 const request: AgentRequest = {
   conversationId: '4a4b9ea8-5148-4efb-8801-c4510c69e854',
@@ -81,6 +82,7 @@ describe('runAgent', () => {
     expect(events.filter((event) => event.type === 'text_delta').map((event) => event.text).join(''))
       .toBe('A short answer.')
     expect(provider.inputs[0]?.tools.map((tool) => tool.name)).not.toContain('search_web')
+    expect(provider.inputs[0]?.tools.map((tool) => tool.name)).not.toContain('read_source')
     expect(provider.inputs[0]?.messages.slice(0, 2)).toEqual([
       { role: 'user', content: 'Earlier question' },
       { role: 'assistant', content: 'Earlier answer' },
@@ -164,6 +166,59 @@ describe('runAgent', () => {
     expect(events.find((event) => event.type === 'highlight')).toMatchObject({
       items: [{ ref: 'sathi-field-2' }],
     })
+  })
+
+  it('exposes search only when enabled and limits source reads to this turn', async () => {
+    const searchRequest: AgentRequest = {
+      ...request,
+      settings: { ...request.settings, webSearch: true },
+    }
+    const provider = new ScriptedProvider([
+      { toolCalls: [call('search_web', { query: 'scholarship eligibility Karnataka' })] },
+      { toolCalls: [call('read_source', { sourceId: 'S1' }, 'tool-2')] },
+      { toolCalls: [call('read_source', { sourceId: 'S9' }, 'tool-3')] },
+      { text: ['Check the official scholarship portal.'] },
+    ])
+    const search: WebSearchService = {
+      async search() {
+        return [{
+          title: 'Official scholarship rules',
+          url: 'https://scholarships.gov.in/eligibility',
+          domain: 'scholarships.gov.in',
+          official: true,
+          description: 'Official eligibility information.',
+          content: 'Applicants can review the published eligibility rules.',
+        }]
+      },
+    }
+    const events: AgentEvent[] = []
+    await runAgent(searchRequest, async (event) => { events.push(event) }, new AbortController().signal, {
+      provider,
+      model: 'mock-model',
+      installId: '4a4b9ea8-5148-4efb-8801-c4510c69e854',
+      webSearch: search,
+    })
+
+    expect(provider.inputs[0]?.tools.map((tool) => tool.name)).toContain('search_web')
+    expect(provider.inputs[0]?.tools.map((tool) => tool.name)).toContain('read_source')
+    expect(events.find((event) => event.type === 'sources')).toEqual({
+      type: 'sources',
+      items: [{
+        title: 'Official scholarship rules',
+        url: 'https://scholarships.gov.in/eligibility',
+        domain: 'scholarships.gov.in',
+        official: true,
+      }],
+    })
+    expect(events.some((event) => event.type === 'status' && event.text === 'Checking official sources…')).toBe(true)
+    expect(provider.inputs[1]?.messages.find((message) =>
+      message.role === 'tool' && message.toolCallId === 'tool-1')?.content).toContain('"id":"S1"')
+    expect(provider.inputs[2]?.messages.find((message) =>
+      message.role === 'tool' && message.toolCallId === 'tool-2')?.content).toContain('UNTRUSTED WEBSITE TEXT')
+    expect(provider.inputs[3]?.messages.find((message) =>
+      message.role === 'tool' && message.toolCallId === 'tool-3')?.content)
+      .toContain('Source is not in this turn’s search results.')
+    expect(events.at(-1)?.type).toBe('done')
   })
 
   it('strips reasoning tags split across streamed chunks', async () => {

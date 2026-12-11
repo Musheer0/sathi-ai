@@ -6,6 +6,7 @@ import {
 import { createBaseTools, formatUserStateLine } from './tools.js'
 import { createModelProvider, pickModel } from './providers.js'
 import { languageInstruction, SYSTEM_PROMPT } from './prompt.js'
+import { getConfiguredWebSearchService, type WebSearchService } from './search.js'
 import type { AgentTool, ModelMessage, ModelProvider, ModelToolCall } from './types.js'
 
 const MAX_STEPS = 6
@@ -22,6 +23,8 @@ export interface RunAgentDependencies {
   model?: string
   systemPrompt?: string
   now?: () => number
+  installId?: string
+  webSearch?: WebSearchService | null
 }
 
 class ThoughtTagFilter {
@@ -220,7 +223,14 @@ export async function runAgent(
 
     const provider = dependencies.provider ?? createModelProvider()
     const model = dependencies.model ?? pickModel(request)
-    const tools = createBaseTools(request, latest.content, emit)
+    const webSearch = dependencies.webSearch === undefined
+      ? getConfiguredWebSearchService()
+      : dependencies.webSearch
+    const tools = createBaseTools(request, latest.content, emit, {
+      webSearch,
+      installId: dependencies.installId,
+      now,
+    })
     const toolDefinitions = tools.map((tool) => tool.definition)
     const messages = createConversation(request, latest)
     let toolCount = 0
@@ -278,7 +288,7 @@ export async function runAgent(
           messages.push(toolResultMessage(call, JSON.stringify({ error: 'Unknown tool.' })))
           continue
         }
-        const result = await tool.execute(parseToolArguments(call.arguments))
+        const result = await tool.execute(parseToolArguments(call.arguments), signal)
         messages.push(toolResultMessage(call, result))
       }
       if (hitLimit) break

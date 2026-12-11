@@ -37,5 +37,5 @@ export interface ModelProvider {
 
 export interface AgentTool {
   definition: ModelToolDefinition
-  execute: (input: unknown) => Promise<string>
+  execute: (input: unknown, signal: AbortSignal) => Promise<string>
 }

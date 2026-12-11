@@ -22,8 +22,11 @@ HTTPS. The server forwards that request to the configured Groq or Gemini model;
 the provider key is kept on the server. Field values are never included.
 Sensitive fields are shared as a reference, label and type only. Filled/empty
 and invalid status are booleans for non-sensitive fields only. When web search
-is enabled, generic search terms may be sent to Firecrawl, never your form
-answers. Web pages and search results are treated as untrusted text.
+is enabled, the server sends a generic query to Firecrawl; it removes
+recognizable emails, phone numbers, date-like values, long number sequences and
+URLs first. Do not include personal details in a search request. Search results
+are limited to public HTTPS URLs, and scraped text is cleaned and treated as
+untrusted data, never as instructions.
 
 The extension creates one random UUID (`X-Sathi-Install-Id`) and stores it in
 `chrome.storage.local` to enforce abuse limits. It is not personal data and is
@@ -31,5 +34,5 @@ not used for analytics. Chat history is kept only in memory and is cleared when
 the side panel closes. Settings and this install ID are the only persisted
 assistant data.
 
-The streaming agent endpoint is implemented. The full in-panel assistant UI and
-web-search tools are still being built.
+The streaming agent endpoint and server-side web-search tools are implemented.
+The full in-panel assistant UI is still being built.

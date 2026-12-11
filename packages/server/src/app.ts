@@ -12,14 +12,22 @@ import { PROMPT_VERSION } from './agent/prompt.js'
 type Bindings = { incoming: IncomingMessage }
 type Variables = { requestId: string }
 
-type AgentRunner = (request: AgentRequest, emit: (event: AgentEvent) => Promise<void>, signal: AbortSignal) => Promise<void>
+type AgentRunner = (
+  request: AgentRequest,
+  emit: (event: AgentEvent) => Promise<void>,
+  signal: AbortSignal,
+  installId: string,
+) => Promise<void>
 type ServerApp = Hono<{ Bindings: Bindings; Variables: Variables }>
 
 const allowedExtensionOrigin = env.EXTENSION_ID ? `chrome-extension://${env.EXTENSION_ID}` : null
 const devOrigin = /^http:\/\/localhost(?::\d+)?$/
 const maxBodyBytes = 60 * 1024
 
-export function createApp(agentRunner: AgentRunner = runAgent): ServerApp {
+export function createApp(
+  agentRunner: AgentRunner = (request, emit, signal, installId) =>
+    runAgent(request, emit, signal, { installId }),
+): ServerApp {
   const app = new Hono<{ Bindings: Bindings; Variables: Variables }>()
 
   app.use('*', cors({
@@ -88,7 +96,7 @@ export function createApp(agentRunner: AgentRunner = runAgent): ServerApp {
           if (controller.signal.aborted) return
           const safeEvent = AgentEventSchema.parse(event)
           await stream.writeSSE({ data: JSON.stringify(safeEvent), event: 'message' })
-        }, controller.signal)
+        }, controller.signal, installId)
       } finally {
         c.req.raw.signal.removeEventListener('abort', abort)
       }
