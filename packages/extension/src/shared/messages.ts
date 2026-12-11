@@ -58,6 +58,19 @@ export type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omi
 /** A page-targeted message before the caller supplies the mandatory tabId. */
 export type OutgoingPageMessage = DistributiveOmit<PageTargetedMessage, 'tabId'>
 
+export interface HighlightApplicationResult {
+  applied: string[]
+  skipped: string[]
+}
+
+export function isHighlightApplicationResult(value: unknown): value is HighlightApplicationResult {
+  return isRecord(value) &&
+    Array.isArray(value['applied']) &&
+    value['applied'].every((ref) => typeof ref === 'string') &&
+    Array.isArray(value['skipped']) &&
+    value['skipped'].every((ref) => typeof ref === 'string')
+}
+
 const MESSAGE_TYPES = new Set<MessageType>([
   'GET_PAGE_SNAPSHOT',
   'GET_AGENT_CONTEXT',
@@ -163,6 +176,20 @@ export function sendToTab(tabId: number, message: OutgoingPageMessage): Promise<
       if (!isMissingReceiver(error)) throw error
     },
   )
+}
+
+/** Send a page-targeted message and validate its content-script response. */
+export function sendToTabWithResponse<T>(
+  tabId: number,
+  message: OutgoingPageMessage,
+  isResponse: (value: unknown) => value is T,
+): Promise<T> {
+  const payload = { ...message, tabId } as PageTargetedMessage
+  assertSafePayload(payload)
+  return chrome.tabs.sendMessage(tabId, payload).then((response: unknown) => {
+    if (!isResponse(response)) throw new Error('Invalid response from content script')
+    return response
+  })
 }
 
 /** Validate a raw snapshot response from a page before touching panel state. */

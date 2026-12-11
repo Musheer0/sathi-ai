@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>Sathi AI — Step 5 highlight page</title>
+<title>Sathi AI — Agent highlight layers</title>
 <style>
   body { margin: 0; font-family: system-ui, sans-serif; color: #1f2937; }
   .spacer { height: 900px; background: linear-gradient(#f8fafc, #eef2ff); }
@@ -10,6 +10,8 @@
   main { max-width: 840px; margin: 0 auto; padding: 24px; }
   .scroll-box { height: 140px; overflow: auto; border: 2px solid #cbd5e1; padding: 12px; border-radius: 8px; }
   .scroll-box .inside { height: 700px; padding-top: 320px; }
+  .nested-scroll { height: 100px; overflow: auto; border: 1px solid #94a3b8; border-radius: 6px; }
+  .nested-scroll .inside { height: 360px; padding-top: 150px; }
   .transformed { transform: translateX(24px) scale(1.02); transform-origin: top left; border: 1px dashed #6366f1; padding: 12px; }
   .visually-hidden { position: absolute; width: 1px; height: 1px; opacity: 0; clip: rect(0 0 0 0); }
   .checkbox-line { display: inline-flex; align-items: center; gap: 8px; padding: 8px; border: 1px solid #e5e7eb; border-radius: 6px; }
@@ -27,8 +29,12 @@
   <h2>Inside an overflow:auto container</h2>
   <div class="scroll-box">
     <div class="inside">
-      <label for="inner">Inner field</label>
-      <input id="inner" type="email">
+      <div class="nested-scroll">
+        <div class="inside">
+          <label for="inner">Nested scroll field</label>
+          <input id="inner" type="email">
+        </div>
+      </div>
     </div>
   </div>
 

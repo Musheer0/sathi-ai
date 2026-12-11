@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   isExtensionMessage,
+  isHighlightApplicationResult,
   requestPageSnapshot,
   sendToTab,
+  sendToTabWithResponse,
 } from '@shared/messages'
+import type { HighlightApplicationResult } from '@shared/messages'
 import type { PageInfo, PageSnapshot } from '@shared/types'
 import type { HighlightInstruction } from '@sathi/shared'
 import { hostnameOf, isRestrictedUrl } from '@shared/urls'
@@ -52,7 +55,11 @@ export interface PageSnapshotController {
   clearHighlight: () => void
   clearPinned: () => void
   focusField: (fieldId: string) => void
-  setAgentHighlights: (items: HighlightInstruction[], mode: 'set' | 'tour', scroll?: boolean) => void
+  setAgentHighlights: (
+    items: HighlightInstruction[],
+    mode: 'set' | 'tour',
+    scroll?: boolean,
+  ) => Promise<HighlightApplicationResult | null>
   clearAgentHighlights: () => void
   tourNext: () => void
   tourPrevious: () => void
@@ -269,11 +276,14 @@ export function usePageSnapshot(): PageSnapshotController {
     items: HighlightInstruction[],
     mode: 'set' | 'tour',
     scroll = false,
-  ) => {
+  ): Promise<HighlightApplicationResult | null> => {
     const tabId = activeRef.current
-    if (tabId === null) return
-    void sendToTab(tabId, { type: 'HIGHLIGHT_FIELDS', items, mode, scroll, origin: 'panel' })
-      .catch(() => undefined)
+    if (tabId === null) return Promise.resolve(null)
+    return sendToTabWithResponse(
+      tabId,
+      { type: 'HIGHLIGHT_FIELDS', items, mode, scroll, origin: 'panel' },
+      isHighlightApplicationResult,
+    )
   }, [])
 
   const clearAgentHighlights = useCallback(() => {
