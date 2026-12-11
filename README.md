@@ -1,6 +1,14 @@
 # Sathi AI
 
-Manifest V3 Chrome extension with a native side panel and page form-field detection.
+Manifest V3 Chrome extension with a native side panel and page form-field
+detection.
+
+Project documentation:
+
+- [Project overview](./project.md)
+- [Architecture and data flow](./architecture.md)
+- [Repository file structure](./file-structure.md)
+- [Privacy promise](./PRIVACY.md)
 
 ## Build and load the extension
 
@@ -24,7 +32,12 @@ Use `pnpm eval -- --concurrency 2 --report evals/reports/review.json` to adjust 
 
 ## Scope
 
-No autofill or page interaction is performed. Field **values are never read or sent**. Only labels, types, flags and option labels are sent from the page to the panel and, when asking the assistant, to the configured server-side AI provider.
+No autofill or page interaction is performed. Typed, selected, and checked
+field **contents are never sent**. Only labels, types, flags, and option labels
+are sent from the page to the panel and, when asking the assistant, to the
+configured server-side AI provider. For non-sensitive fields, filled/empty and
+invalid/valid status is derived locally; sharing those boolean statuses is
+controlled by a setting.
 
 `host_permissions: ["<all_urls>"]` is required because detection is automatic on whatever page you are visiting — there is no per-site opt-in click. A stricter future mode could replace it with `activeTab` plus a user gesture, at the cost of requiring a click on each site. See `MANIFEST_NOTES.md` for permission justifications and `PRIVACY.md` for the plain-language privacy promise.
 
