@@ -25,14 +25,14 @@ export function App() {
   const snapshot = controller.snapshot
   const sections = status === 'ready' ? (snapshot?.sections ?? []) : []
   const onTestServer = useCallback(async () => {
-    if (!snapshot) return
+    if (controller.activeTabId === null) return
     setServerTest('Testing server…')
     try {
-      setServerTest(await testAgentServer(snapshot))
+      setServerTest(await testAgentServer(controller.activeTabId))
     } catch (error: unknown) {
       setServerTest(error instanceof Error ? error.message : 'Server test failed')
     }
-  }, [snapshot])
+  }, [controller.activeTabId])
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-sathi-bg text-sathi-text">

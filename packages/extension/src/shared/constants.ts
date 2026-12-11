@@ -38,3 +38,12 @@ export const LABEL_MAX_CHARS = 120
 export const DESCRIPTION_MAX_CHARS = 200
 export const OPTIONS_MAX_COUNT = 200
 export const NEARBY_TEXT_MAX_CHARS = 80
+
+export const SENSITIVE_AUTOCOMPLETE_TOKENS = new Set([
+  'one-time-code',
+  'current-password',
+  'new-password',
+])
+
+export const SENSITIVE_IDENTIFIER_PATTERN =
+  /otp|one.?time|cvv|card.?number|pin\b|password|passcode|aadhaar|aadhar|pan\b|passport|ifsc|account.?number|ssn|id.?number|national.?id|identity.?number|government.?id|document.?number|ಒಟಿಪಿ|ಆಧಾರ್|ಆಧಾರ|ಗುಪ್ತ|ಪಾಸ್.?ವರ್ಡ್|ಗುರುತಿನ\s*ಸಂಖ್ಯೆ|ओटीपी|पासवर्ड|गुप्तशब्द|आधार|पहचान\s*संख्या/iu

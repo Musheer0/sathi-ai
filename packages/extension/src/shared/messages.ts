@@ -10,6 +10,7 @@ export type MessageOrigin = 'panel' | 'page' | 'background'
  */
 export type ExtensionMessage =
   | { type: 'GET_PAGE_SNAPSHOT'; tabId: number; origin: 'panel' }
+  | { type: 'GET_AGENT_CONTEXT'; tabId: number; origin: 'panel' }
   | { type: 'PAGE_SNAPSHOT_UPDATED'; tabId: number; origin: 'page'; snapshot: PageSnapshot }
   | { type: 'PAGE_INFO_UPDATED'; tabId: number; origin: 'page'; info: PageInfo }
   | {
@@ -45,6 +46,7 @@ export type OutgoingPageMessage = DistributiveOmit<PageTargetedMessage, 'tabId'>
 
 const MESSAGE_TYPES = new Set<MessageType>([
   'GET_PAGE_SNAPSHOT',
+  'GET_AGENT_CONTEXT',
   'PAGE_SNAPSHOT_UPDATED',
   'PAGE_INFO_UPDATED',
   'HIGHLIGHT_FIELD',

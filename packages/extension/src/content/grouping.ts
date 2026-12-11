@@ -1,4 +1,5 @@
 import type { FieldOption, FormField, FormSection, LabelSource, Confidence } from '@shared/types'
+import { SENSITIVE_AUTOCOMPLETE_TOKENS, SENSITIVE_IDENTIFIER_PATTERN } from '@shared/constants'
 import { computeLabelMeta, getLabelText, getOptions, humanizeName, normalizeType } from './labels'
 import { isListable, type ScannedElement } from './scanner'
 
@@ -36,11 +37,6 @@ interface Heading {
 const CONTAINER_SELECTOR = 'fieldset,form,section,article,[role="group"],[role="region"],dialog,details'
 const SECTION_LIKE_SELECTOR = 'section,article,[role="group"],[role="region"],dialog,details'
 const HEADING_SELECTOR = 'h1,h2,h3,h4,h5,h6,[role="heading"],strong,div'
-const SENSITIVE_AUTOCOMPLETES = new Set([
-  'one-time-code', 'cc-number', 'cc-csc', 'cc-exp', 'cc-exp-month', 'cc-exp-year',
-  'current-password', 'new-password',
-])
-
 export function hashKey(value: string): string {
   let hash = 0x811c9dc5
   for (let index = 0; index < value.length; index += 1) {
@@ -284,9 +280,22 @@ function optionLabels(bucket: GroupBucket): FieldOption[] {
   }))
 }
 
-function isSensitive(el: Element, type: string): boolean {
-  const autocomplete = (el.getAttribute('autocomplete') ?? '').toLowerCase()
-  return type === 'password' || SENSITIVE_AUTOCOMPLETES.has(autocomplete)
+function isSensitive(el: Element, type: string, label: string): boolean {
+  const autocompleteTokens = (el.getAttribute('autocomplete') ?? '').toLowerCase().split(/\s+/u)
+  const sensitiveAutocomplete = autocompleteTokens.some(
+    (token) => SENSITIVE_AUTOCOMPLETE_TOKENS.has(token) || token.startsWith('cc-'),
+  )
+  const labels = Array.from((el as Element & { labels?: NodeListOf<HTMLLabelElement> }).labels ?? [])
+    .map((node) => node.textContent ?? '')
+    .join(' ')
+  const identifiers = [
+    el.getAttribute('name') ?? '',
+    el.getAttribute('id') ?? '',
+    el.getAttribute('aria-label') ?? '',
+    labels,
+    label,
+  ].join(' ')
+  return type === 'password' || sensitiveAutocomplete || SENSITIVE_IDENTIFIER_PATTERN.test(identifiers)
 }
 
 function buildField(
@@ -299,12 +308,13 @@ function buildField(
   const flags = bucket.members[0]!
   const meta = computeLabelMeta(primary, ordinal)
   const type = bucket.type
-  // getOptions() reads option labels and option values only; no control value
-  // is read anywhere in the content script.
+  // Option metadata is kept separate from control state; raw field contents
+  // are reduced to booleans locally before any agent-context snapshot is made.
   const options = type === 'select' ? getOptions(primary as HTMLSelectElement) : undefined
   const section = sections.get(primary) ?? { key: 'general', title: 'General', confidence: 'low' as Confidence }
   const form = primary.closest('form')
   const label = bucket.members.length > 1 ? groupLabel(bucket) : { label: meta.label, source: meta.labelSource }
+  const sensitive = bucket.members.some((member) => isSensitive(member.element, type, label.label))
 
   return {
     id: `pending-${hashKey(bucket.key)}`,
@@ -333,7 +343,7 @@ function buildField(
     parentTitle: section.parentTitle,
     formId: form ? `form-${hashKey(formKey(form, ctx))}` : undefined,
     isGroup: bucket.members.length > 1,
-    sensitive: isSensitive(primary, type),
+    sensitive,
   }
 }
 

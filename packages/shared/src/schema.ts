@@ -104,6 +104,12 @@ export const UserStateSchema = z.object({
   pinnedRef: refSchema.optional(),
 })
 
+export const AgentContextSchema = z.object({
+  snapshot: SnapshotForAgentSchema,
+  pageContext: PageContextSchema,
+  userState: UserStateSchema,
+})
+
 export const AgentRequestSchema = z.object({
   conversationId: z.string().uuid(),
   messages: z.array(z.object({
@@ -149,6 +155,7 @@ export const AgentEventSchema = z.discriminatedUnion('type', [
 export type SnapshotForAgent = z.infer<typeof SnapshotForAgentSchema>
 export type PageContext = z.infer<typeof PageContextSchema>
 export type UserState = z.infer<typeof UserStateSchema>
+export type AgentContext = z.infer<typeof AgentContextSchema>
 export type AgentRequest = z.infer<typeof AgentRequestSchema>
 export type HighlightInstruction = z.infer<typeof HighlightInstructionSchema>
 export type AgentEvent = z.infer<typeof AgentEventSchema>

@@ -377,6 +377,10 @@ export class HighlightManager {
     this.activate(null)
   }
 
+  getInteractionRefs(): { hoveredRef: string | null; pinnedRef: string | null } {
+    return { hoveredRef: this.hovered, pinnedRef: this.pinned }
+  }
+
   /** Test/debug visibility of the closed overlay without exposing page nodes. */
   getDebugState(): { activeId: string | null; visible: boolean; rect: RectLike | null } {
     return {

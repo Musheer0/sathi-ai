@@ -7,10 +7,10 @@ labels, field types, flags such as required/disabled, and the option labels of
 dropdowns. We also read the page title and address so the panel can show which
 page you are on.
 
-**What we never read or send:** the contents of what you type, select, or check.
-For non-sensitive fields, a future assistant request may include only a boolean
-filled/empty and invalid/valid status. Password, one-time-code and payment fields
-are marked "sensitive" and are excluded from those status flags.
+**What we never send:** the actual contents of what you type, select, or check.
+For non-sensitive fields, the content script derives only a boolean filled/empty
+and invalid/valid status locally. Password, one-time-code, payment and
+ID-like fields are marked "sensitive" and are excluded from those status flags.
 
 **What we never do:** Sathi never fills, clicks, submits or types into the page.
 The only thing added to a page is an overlay used to highlight a field. No

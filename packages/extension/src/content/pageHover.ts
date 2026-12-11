@@ -22,6 +22,10 @@ export function setPanelHover(active: boolean, fieldId: string | null): void {
   panelHoverField = fieldId
 }
 
+export function getHoveredField(): string | null {
+  return pageHoverField
+}
+
 function resolveId(target: EventTarget | null): string | null {
   const path = target && 'composedPath' in target
     ? (target as unknown as Event).composedPath()

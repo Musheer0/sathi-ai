@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./dist/index.js",
+    "./serialize": "./dist/serialize.js",
     "./sse": "./dist/sse.js"
   },
   "scripts": {

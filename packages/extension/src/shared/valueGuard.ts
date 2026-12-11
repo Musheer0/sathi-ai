@@ -1,11 +1,9 @@
 /**
  * Dev-only structural payload guard.
  *
- * Hard scope rule: we never read a control's current value, not even to compare
- * it. Instead the guard rejects payloads that contain a DOM node, a function,
- * or an unexpected `value` key. The only permitted `value` key is on a select
- * option descriptor (label + disabled), which is option metadata, not a field
- * value.
+ * Control contents never cross the message boundary. The content script may
+ * reduce a non-sensitive control locally to a boolean, but this guard rejects
+ * DOM nodes, functions, and unexpected `value` keys in every payload.
  */
 function isOptionDescriptor(value: object): boolean {
   return 'label' in value && 'disabled' in value && Object.keys(value).length <= 4

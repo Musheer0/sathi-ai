@@ -120,6 +120,21 @@ describe('logical groups', () => {
     expect(result[0]?.fields.map((field) => field.sensitive)).toEqual([true, true, true, false])
   })
 
+  it('marks ID-number labels, sensitive identifiers and Indic OTP/password labels', () => {
+    const result = sections(`
+      <form>
+        <input aria-label="Aadhaar Number">
+        <input id="pan-number">
+        <input aria-label="\u0C97\u0CC1\u0CAA\u0CCD\u0CA4\u0CAA\u0CA6">
+        <input aria-label="आधार संख्या">
+        <input autocomplete="cc-name" aria-label="Cardholder">
+        <input aria-label="Application name">
+      </form>`)
+    expect(result[0]?.fields.map((field) => field.sensitive)).toEqual([
+      true, true, true, true, true, false,
+    ])
+  })
+
   it('assigns deterministic section ids independent of array order', () => {
     const first = sections('<fieldset><legend>Stable</legend><input aria-label="A"></fieldset>')
     const second = sections('<fieldset><legend>Stable</legend><input aria-label="A"></fieldset>')

@@ -4,6 +4,7 @@ import { highlightManager, focusField } from './highlight'
 import { observerDebug, startObserver } from './observer'
 import { setPanelHover, startPageHover } from './pageHover'
 import { buildSnapshot, references } from './references'
+import { getAgentContext } from './agentContext'
 
 /** Double-injection guard: survives extension reinjection into the same tab. */
 const LOADED_FLAG = Symbol.for('sathi-ai/content-loaded')
@@ -57,6 +58,14 @@ function main(): void {
         assertSafePayload(snapshot)
         sendResponse(snapshot)
         return false
+      case 'GET_AGENT_CONTEXT': {
+        currentTabId = message.tabId
+        const freshSnapshot = buildSnapshot(message.tabId)
+        const context = getAgentContext(freshSnapshot)
+        assertSafePayload(context)
+        sendResponse(context)
+        return false
+      }
       case 'HIGHLIGHT_FIELD':
         if (message.origin === 'panel') {
           setPanelHover(message.mode === 'hover', message.fieldId)
