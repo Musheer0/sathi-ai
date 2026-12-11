@@ -89,6 +89,18 @@ describe('runAgent', () => {
     expect(provider.inputs[0]?.messages[2]?.content).toContain('@f1')
   })
 
+  it('adds the selected language to the latest user message, not the system prompt', async () => {
+    const provider = new ScriptedProvider([{ text: ['ಕನ್ನಡದಲ್ಲಿ ಉತ್ತರ.'] }])
+    const input = {
+      ...request,
+      settings: { ...request.settings, language: 'kn' as const },
+    }
+    await execute(provider, input)
+
+    expect(provider.inputs[0]?.messages.at(-1)?.content).toContain('The user selected kn; answer in it.')
+    expect(provider.inputs[0]?.system).not.toContain('The user selected kn')
+  })
+
   it('validates current-turn refs and returns dropped refs to the model', async () => {
     const provider = new ScriptedProvider([
       {

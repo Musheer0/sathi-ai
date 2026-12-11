@@ -7,6 +7,7 @@ import { AgentEventSchema, AgentRequestSchema, type AgentEvent, type AgentReques
 import { env } from './env.js'
 import { checkRateLimit } from './rateLimit.js'
 import { runAgent } from './agent/runAgent.js'
+import { PROMPT_VERSION } from './agent/prompt.js'
 
 type Bindings = { incoming: IncomingMessage }
 type Variables = { requestId: string }
@@ -43,6 +44,7 @@ export function createApp(agentRunner: AgentRunner = runAgent): ServerApp {
       path: c.req.path,
       status: c.res.status,
       durationMs: Date.now() - startedAt,
+      promptVersion: PROMPT_VERSION,
     }))
   })
 

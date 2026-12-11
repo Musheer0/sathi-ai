@@ -77,7 +77,9 @@ describe('agent endpoint', () => {
       headers: { 'Content-Type': 'application/json', 'X-Sathi-Install-Id': installId },
       body: JSON.stringify({ ...requestBody, messages: [{ role: 'user', content: 'secret-user-message' }] }),
     })
-    expect(log.mock.calls.flat().join(' ')).not.toContain('secret-user-message')
+    const output = log.mock.calls.flat().join(' ')
+    expect(output).not.toContain('secret-user-message')
+    expect(output).toContain('"promptVersion":"sathi-phase2-v1"')
   })
 
 })
