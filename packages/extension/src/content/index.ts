@@ -26,6 +26,10 @@ function main(): void {
   console.info('[Sathi AI] content script ready')
   let currentTabId = 0
 
+  highlightManager.setTourStateHandler((state) => {
+    emit({ type: 'TOUR_STATE', tabId: currentTabId, origin: 'page', ...state })
+  })
+
   // Real navigation clears references; bfcache (persisted) keeps them stable.
   window.addEventListener('pagehide', (event) => {
     if (!event.persisted) {
@@ -71,6 +75,24 @@ function main(): void {
           setPanelHover(message.mode === 'hover', message.fieldId)
         }
         highlightManager.highlight(message.fieldId, { mode: message.mode, scroll: message.scroll })
+        return false
+      case 'HIGHLIGHT_FIELDS':
+        if (message.origin === 'panel') {
+          const result = highlightManager.setAgentHighlights(message.items, message.mode, message.scroll)
+          sendResponse(result)
+        }
+        return false
+      case 'CLEAR_AGENT_HIGHLIGHTS':
+        if (message.origin === 'panel') highlightManager.clearAgentHighlights()
+        return false
+      case 'TOUR_NEXT':
+        if (message.origin === 'panel') highlightManager.tourNext()
+        return false
+      case 'TOUR_PREV':
+        if (message.origin === 'panel') highlightManager.tourPrevious()
+        return false
+      case 'TOUR_EXIT':
+        if (message.origin === 'panel') highlightManager.exitTour()
         return false
       case 'CLEAR_HIGHLIGHT':
         if (message.origin === 'panel') setPanelHover(false, null)

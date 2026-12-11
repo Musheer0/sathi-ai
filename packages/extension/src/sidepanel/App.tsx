@@ -38,6 +38,38 @@ export function App() {
     <div className="flex h-full min-h-0 flex-col bg-sathi-bg text-sathi-text">
       <Header status={status} onRescan={controller.rescan} onTestServer={onTestServer} />
       {serverTest && <p role="status" className="border-b border-sathi-border px-3 py-1 text-xs">{serverTest}</p>}
+      {controller.tourState && controller.tourState.total > 0 && (
+        <div className="flex items-center justify-between gap-2 border-b border-sathi-border px-3 py-2" aria-label="Form field tour">
+          <span className="text-xs font-medium">
+            Step {controller.tourState.index + 1} of {controller.tourState.total}
+          </span>
+          <div className="flex gap-1">
+            <button
+              type="button"
+              className="rounded border border-sathi-border px-2 py-1 text-xs disabled:opacity-40"
+              disabled={controller.tourState.index <= 0}
+              onClick={controller.tourPrevious}
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              className="rounded border border-sathi-border px-2 py-1 text-xs disabled:opacity-40"
+              disabled={controller.tourState.index >= controller.tourState.total - 1}
+              onClick={controller.tourNext}
+            >
+              Next
+            </button>
+            <button
+              type="button"
+              className="rounded bg-sathi-border px-2 py-1 text-xs"
+              onClick={controller.exitTour}
+            >
+              Exit
+            </button>
+          </div>
+        </div>
+      )}
       {snapshot && (
         <PageInfo
           hostname={controller.info?.hostname ?? snapshot.hostname}

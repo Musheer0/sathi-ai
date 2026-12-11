@@ -1,4 +1,5 @@
 import type { PageInfo, PageSnapshot } from './types'
+import type { HighlightInstruction } from '@sathi/shared'
 import { assertSafePayload } from './valueGuard'
 
 export type MessageOrigin = 'panel' | 'page' | 'background'
@@ -21,6 +22,19 @@ export type ExtensionMessage =
       mode: 'hover' | 'pin'
       scroll: boolean
     }
+  | {
+      type: 'HIGHLIGHT_FIELDS'
+      tabId: number
+      origin: 'panel'
+      items: HighlightInstruction[]
+      mode: 'set' | 'tour'
+      scroll: boolean
+    }
+  | { type: 'CLEAR_AGENT_HIGHLIGHTS'; tabId: number; origin: 'panel' }
+  | { type: 'TOUR_NEXT'; tabId: number; origin: 'panel' }
+  | { type: 'TOUR_PREV'; tabId: number; origin: 'panel' }
+  | { type: 'TOUR_EXIT'; tabId: number; origin: 'panel' }
+  | { type: 'TOUR_STATE'; tabId: number; origin: 'page'; index: number; total: number; ref: string }
   | { type: 'CLEAR_HIGHLIGHT'; tabId: number; origin: 'panel' | 'page'; mode?: 'hover' | 'pin' | 'all' }
   | { type: 'FOCUS_FIELD'; tabId: number; origin: 'panel'; fieldId: string }
   | { type: 'FIELD_HOVERED'; tabId: number; origin: 'page' | 'panel'; fieldId: string | null }
@@ -50,6 +64,12 @@ const MESSAGE_TYPES = new Set<MessageType>([
   'PAGE_SNAPSHOT_UPDATED',
   'PAGE_INFO_UPDATED',
   'HIGHLIGHT_FIELD',
+  'HIGHLIGHT_FIELDS',
+  'CLEAR_AGENT_HIGHLIGHTS',
+  'TOUR_NEXT',
+  'TOUR_PREV',
+  'TOUR_EXIT',
+  'TOUR_STATE',
   'CLEAR_HIGHLIGHT',
   'FOCUS_FIELD',
   'FIELD_HOVERED',
@@ -85,6 +105,30 @@ export function isExtensionMessage(value: unknown): value is ExtensionMessage {
       return isRecord(value['info']) && typeof value['info']['url'] === 'string'
     case 'HIGHLIGHT_FIELD':
       return typeof value['fieldId'] === 'string' && (value['mode'] === 'hover' || value['mode'] === 'pin')
+    case 'HIGHLIGHT_FIELDS':
+      return (
+        (value['mode'] === 'set' || value['mode'] === 'tour') &&
+        typeof value['scroll'] === 'boolean' &&
+        Array.isArray(value['items']) &&
+        value['items'].length <= 8 &&
+        value['items'].every((item) =>
+          isRecord(item) &&
+          /^sathi-field-\d+$/.test(String(item['ref'])) &&
+          typeof item['reason'] === 'string' &&
+          item['reason'].length <= 90 &&
+          ['focus', 'info', 'warning', 'next'].includes(String(item['kind'])) &&
+          (item['order'] === undefined || (typeof item['order'] === 'number' && Number.isInteger(item['order']) && item['order'] >= 0)),
+        )
+      )
+    case 'TOUR_STATE':
+      return (
+        value['origin'] === 'page' &&
+        Number.isInteger(value['index']) &&
+        Number(value['index']) >= -1 &&
+        Number.isInteger(value['total']) &&
+        Number(value['total']) >= 0 &&
+        typeof value['ref'] === 'string'
+      )
     case 'FOCUS_FIELD':
       return typeof value['fieldId'] === 'string'
     case 'FIELD_HOVERED':

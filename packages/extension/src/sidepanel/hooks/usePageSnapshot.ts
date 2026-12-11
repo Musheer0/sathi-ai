@@ -5,6 +5,7 @@ import {
   sendToTab,
 } from '@shared/messages'
 import type { PageInfo, PageSnapshot } from '@shared/types'
+import type { HighlightInstruction } from '@sathi/shared'
 import { hostnameOf, isRestrictedUrl } from '@shared/urls'
 
 export type SnapshotStatus = 'loading' | 'ready' | 'empty' | 'restricted' | 'error'
@@ -45,11 +46,17 @@ export interface PageSnapshotController {
   activeTabId: number | null
   hoveredFromPage: string | null
   activeField: string | null
+  tourState: { index: number; total: number; ref: string } | null
   rescan: () => void
   highlight: (fieldId: string) => void
   clearHighlight: () => void
   clearPinned: () => void
   focusField: (fieldId: string) => void
+  setAgentHighlights: (items: HighlightInstruction[], mode: 'set' | 'tour', scroll?: boolean) => void
+  clearAgentHighlights: () => void
+  tourNext: () => void
+  tourPrevious: () => void
+  exitTour: () => void
 }
 
 export function usePageSnapshot(): PageSnapshotController {
@@ -60,6 +67,7 @@ export function usePageSnapshot(): PageSnapshotController {
   const [info, setInfo] = useState<PageInfo | null>(null)
   const [hoveredFromPage, setHoveredFromPage] = useState<string | null>(null)
   const [activeField, setActiveField] = useState<string | null>(null)
+  const [tourState, setTourState] = useState<PageSnapshotController['tourState']>(null)
   const activeRef = useRef<number | null>(null)
   const activeUrlRef = useRef('')
   const storeRef = useRef(store)
@@ -122,6 +130,7 @@ export function usePageSnapshot(): PageSnapshotController {
     if (previous !== null && previous !== tabId) {
       try {
         await sendToTab(previous, { type: 'CLEAR_HIGHLIGHT', mode: 'all', origin: 'panel' })
+        await sendToTab(previous, { type: 'CLEAR_AGENT_HIGHLIGHTS', origin: 'panel' })
       } catch {
         // Old tab may already be gone.
       }
@@ -131,6 +140,7 @@ export function usePageSnapshot(): PageSnapshotController {
     setActiveTabId(tabId)
     setHoveredFromPage(null)
     setActiveField(null)
+    setTourState(null)
     setInfo({
       tabId,
       url,
@@ -205,6 +215,10 @@ export function usePageSnapshot(): PageSnapshotController {
           setHoveredFromPage(null)
           setActiveField(null)
           return
+        case 'TOUR_STATE':
+          if (active === null || sender.tab?.id !== active) return
+          setTourState({ index: message.index, total: message.total, ref: message.ref })
+          return
         default:
           return
       }
@@ -251,6 +265,41 @@ export function usePageSnapshot(): PageSnapshotController {
     void sendToTab(tabId, { type: 'FOCUS_FIELD', fieldId, origin: 'panel' }).catch(() => undefined)
   }, [])
 
+  const setAgentHighlights = useCallback((
+    items: HighlightInstruction[],
+    mode: 'set' | 'tour',
+    scroll = false,
+  ) => {
+    const tabId = activeRef.current
+    if (tabId === null) return
+    void sendToTab(tabId, { type: 'HIGHLIGHT_FIELDS', items, mode, scroll, origin: 'panel' })
+      .catch(() => undefined)
+  }, [])
+
+  const clearAgentHighlights = useCallback(() => {
+    const tabId = activeRef.current
+    if (tabId === null) return
+    void sendToTab(tabId, { type: 'CLEAR_AGENT_HIGHLIGHTS', origin: 'panel' }).catch(() => undefined)
+  }, [])
+
+  const tourNext = useCallback(() => {
+    const tabId = activeRef.current
+    if (tabId === null) return
+    void sendToTab(tabId, { type: 'TOUR_NEXT', origin: 'panel' }).catch(() => undefined)
+  }, [])
+
+  const tourPrevious = useCallback(() => {
+    const tabId = activeRef.current
+    if (tabId === null) return
+    void sendToTab(tabId, { type: 'TOUR_PREV', origin: 'panel' }).catch(() => undefined)
+  }, [])
+
+  const exitTour = useCallback(() => {
+    const tabId = activeRef.current
+    if (tabId === null) return
+    void sendToTab(tabId, { type: 'TOUR_EXIT', origin: 'panel' }).catch(() => undefined)
+  }, [])
+
   return {
     snapshot: activeTabId === null ? null : store.get(activeTabId) ?? null,
     status,
@@ -259,10 +308,16 @@ export function usePageSnapshot(): PageSnapshotController {
     activeTabId,
     hoveredFromPage,
     activeField,
+    tourState,
     rescan,
     highlight,
     clearHighlight,
     clearPinned,
     focusField,
+    setAgentHighlights,
+    clearAgentHighlights,
+    tourNext,
+    tourPrevious,
+    exitTour,
   }
 }

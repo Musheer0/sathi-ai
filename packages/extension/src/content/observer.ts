@@ -163,6 +163,8 @@ export function startObserver(hooks: ObserverHooks): ObserverHandle {
     firstRelevantAt = 0
 
     const snapshot = buildSnapshot(hooks.tabId())
+    const liveRefs = new Set(snapshot.sections.flatMap((section) => section.fields.map((field) => field.id)))
+    highlightManager.pruneAgentHighlights(liveRefs)
     const signature = snapshotSignature(snapshot)
     if (signature !== lastSignature) {
       lastSignature = signature
