@@ -6,7 +6,8 @@
     "dev:ext": "pnpm --filter @sathi/extension dev",
     "build": "pnpm --filter @sathi/shared build && pnpm --filter @sathi/server build && pnpm --filter @sathi/extension build",
     "test": "pnpm --filter @sathi/shared build && pnpm --filter @sathi/shared test && pnpm --filter @sathi/server test && pnpm --filter @sathi/extension test",
-    "typecheck": "pnpm --filter @sathi/shared typecheck && pnpm --filter @sathi/server typecheck && pnpm --filter @sathi/extension typecheck"
+    "typecheck": "pnpm --filter @sathi/shared typecheck && pnpm --filter @sathi/server typecheck && pnpm --filter @sathi/extension typecheck",
+    "eval": "pnpm --filter @sathi/server eval"
   },
   "packageManager": "pnpm@12.16.1"
 }

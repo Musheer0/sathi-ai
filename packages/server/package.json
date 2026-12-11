@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "build": "tsc && node scripts/copy-prompt.mjs",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "build": "tsc && tsc --noEmit -p tsconfig.scripts.json && node scripts/copy-prompt.mjs",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.scripts.json",
+    "test": "vitest run",
+    "eval": "tsx scripts/run-evals.ts"
   },
   "dependencies": {
     "@google/genai": "^3.9.0",

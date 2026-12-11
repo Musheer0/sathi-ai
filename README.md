@@ -14,7 +14,13 @@ Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**,
 
 The workspace has `packages/extension`, `packages/server`, and `packages/shared`. The server streams agent responses and supports Groq or Gemini, selected with `AI=GROQ` or `AI=GEMINI`; provider keys stay in the server environment and never enter the extension build. Copy `packages/server/.env.example` to `packages/server/.env`, set the selected provider key, `FIRECRAWL_API_KEY`, and `AGENT_MODEL`, and set `EXTENSION_ID` to the ID shown on `chrome://extensions` so the server accepts the unpacked extension origin. Copy `packages/extension/.env.example` to `packages/extension/.env.local` to override the development server origin.
 
-Start the server with `pnpm dev:server` and the extension with `pnpm dev:ext`. The side panel currently has a development-only server test button; the full assistant chat experience is still being built. Server-side web search runs only when enabled in settings and uses sanitized generic queries. Clicking the toolbar icon opens the side panel. Visiting any page logs a one-time `[Sathi AI] content script ready` line in that page's DevTools console.
+Start the server with `pnpm dev:server` and the extension with `pnpm dev:ext`. The side panel includes Fields and Assistant views, localized assistant settings, streamed answers, source links, and field highlights. Server-side web search runs only when enabled in settings and uses sanitized generic queries. Clicking the toolbar icon opens the side panel. Visiting any page logs a one-time `[Sathi AI] content script ready` line in that page's DevTools console.
+
+## Agent evaluations
+
+`pnpm eval` runs the 43 deterministic safety and behavior cases against the configured model. It requires the selected provider key and `AGENT_MODEL`; search responses come from checked-in fixtures, so Firecrawl is not contacted. The JSON report is written to `packages/server/evals/reports/latest.json` and includes prompt version, per-category pass rates, and failed checks without storing chat transcripts.
+
+Use `pnpm eval -- --concurrency 2 --report evals/reports/review.json` to adjust parallel requests and the report path. Add `-- --judge` to request the optional `FAST_MODEL` helpfulness, tone, and language scores. `pnpm test` remains fully mocked and does not require real model or search keys; it also checks 60/300-field token budgets, oversized request rejection, and request rate limits.
 
 ## Scope
 

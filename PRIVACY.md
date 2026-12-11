@@ -34,5 +34,6 @@ not used for analytics. Chat history is kept only in memory and is cleared when
 the side panel closes. Settings and this install ID are the only persisted
 assistant data.
 
-The streaming agent endpoint and server-side web-search tools are implemented.
-The full in-panel assistant UI is still being built.
+The assistant panel streams responses directly to the server and keeps chat
+history only in memory. Closing the panel clears the conversation; only the
+language, web-search and filled-status preferences and the install ID persist.
