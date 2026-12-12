@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   isExtensionMessage,
+  isFillApplicationResult,
   isHighlightApplicationResult,
   requestPageSnapshot,
   sendToTab,
   sendToTabWithResponse,
 } from '@shared/messages'
-import type { HighlightApplicationResult } from '@shared/messages'
+import type { FillApplicationResult, HighlightApplicationResult } from '@shared/messages'
 import type { PageInfo, PageSnapshot } from '@shared/types'
 import type { HighlightInstruction } from '@sathi/shared'
 import { hostnameOf, isRestrictedUrl } from '@shared/urls'
@@ -70,6 +71,10 @@ export interface PageSnapshotController {
   ) => Promise<HighlightApplicationResult>
   clearAgentHighlights: () => void
   clearAgentHighlightsForTab: (tabId: number) => void
+  fillFieldsForTab: (
+    tabId: number,
+    items: Array<{ ref: string; answer: string }>,
+  ) => Promise<FillApplicationResult>
   tourNext: () => void
   tourPrevious: () => void
   exitTour: () => void
@@ -330,6 +335,21 @@ export function usePageSnapshot(): PageSnapshotController {
     clearAgentHighlightsForTab(tabId)
   }, [clearAgentHighlightsForTab])
 
+  const fillFieldsForTab = useCallback((
+    tabId: number,
+    items: Array<{ ref: string; answer: string }>,
+  ): Promise<FillApplicationResult> => {
+    return sendToTabWithResponse(
+      tabId,
+      {
+        type: 'FILL_FIELDS',
+        items: items.map((item) => ({ fieldId: item.ref, answer: item.answer })),
+        origin: 'panel',
+      },
+      isFillApplicationResult,
+    )
+  }, [])
+
   const tourNext = useCallback(() => {
     const tabId = activeRef.current
     if (tabId === null) return
@@ -368,6 +388,7 @@ export function usePageSnapshot(): PageSnapshotController {
     setAgentHighlightsForTab,
     clearAgentHighlights,
     clearAgentHighlightsForTab,
+    fillFieldsForTab,
     tourNext,
     tourPrevious,
     exitTour,

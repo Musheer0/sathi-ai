@@ -101,4 +101,70 @@ describe('scanElements', () => {
     document.getElementById('host')!.attachShadow({ mode: 'open' }).innerHTML = '<input id="two">'
     expect(scanElements().map((f) => f.element.id)).toEqual(['one', 'two', 'three'])
   })
+
+  it('detects a headless dropdown trigger without duplicating its hidden native select', () => {
+    document.body.innerHTML = `
+      <div class="field">
+        <span id="state-label">State</span>
+        <button id="state-trigger" aria-haspopup="listbox" aria-labelledby="state-label">Karnataka</button>
+        <select id="state" style="display:none"><option value="">Select...</option><option value="ka">Karnataka</option></select>
+      </div>`
+    const listable = scanElements().filter(isListable)
+    expect(listable.map((field) => field.element.id)).toEqual(['state-trigger'])
+    expect(listable[0]?.kind).toBe('custom')
+  })
+
+  it('keeps a hidden native select that has a visible label but no custom trigger', () => {
+    document.body.innerHTML = `
+      <label for="hidden-select">District</label>
+      <select id="hidden-select" style="display:none"><option value="">Select...</option><option value="d">District D</option></select>`
+    const field = scanElements().find((entry) => entry.element.id === 'hidden-select')
+    expect(field?.visible).toBe(true)
+    expect(field?.visualTarget.tagName).toBe('LABEL')
+  })
+
+  it('detects a hidden file input revealed by a visible upload button', () => {
+    document.body.innerHTML = `
+      <div class="field">
+        <label for="doc">Supporting document</label>
+        <button id="upload" type="button">Upload file</button>
+        <input id="doc" type="file" style="display:none">
+      </div>`
+    const field = scanElements().find((entry) => entry.element.id === 'doc')
+    expect(field?.visible).toBe(true)
+    expect(field?.visualTarget.id).toBe('upload')
+  })
+
+  it('does not surface a hidden select inside a hidden tab panel', () => {
+    document.body.innerHTML = `
+      <div style="display:none">
+        <label for="tab-select">Hidden tab select</label>
+        <select id="tab-select" style="display:none"><option value="a">A</option></select>
+      </div>`
+    const field = scanElements().find((entry) => entry.element.id === 'tab-select')
+    expect(field?.visible).toBe(false)
+  })
+
+  it('detects a React-select combobox input with aria-haspopup="true" and aria-readonly', () => {
+    document.body.innerHTML = `
+      <div class="form-group">
+        <label id="tax-label" for="tax-payer">Tax payer</label>
+        <div class="uniform-input1__control">
+          <div class="uniform-input1__value-container">
+            <div class="uniform-input1__single-value css-1dimb5e-singleValue">Select</div>
+            <div class="uniform-input1__input-container">
+              <input id="tax-payer" tabindex="0" inputmode="none" aria-autocomplete="list"
+                aria-expanded="false" aria-haspopup="true" aria-invalid="false" aria-required="true"
+                role="combobox" aria-activedescendant="" aria-readonly="true"
+                class="css-1hac4vs-dummyInput" value="" style="opacity:0">
+            </div>
+          </div>
+        </div>
+      </div>`
+    const field = scanElements().find((entry) => entry.element.id === 'tax-payer')
+    expect(field?.visible).toBe(true)
+    expect(field?.readOnly).toBe(false)
+    expect(field?.required).toBe(true)
+    expect(field?.visualTarget).not.toBe(field?.element)
+  })
 })

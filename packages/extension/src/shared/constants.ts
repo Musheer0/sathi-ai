@@ -5,6 +5,17 @@ export const NATIVE_CANDIDATE_SELECTOR = [
   'textarea',
 ].join(',')
 
+/**
+ * Custom dropdown triggers. Headless component libraries render a button or div
+ * with `aria-haspopup` instead of a native `<select>`; without these the field
+ * and its options are invisible to the scanner.
+ */
+export const CUSTOM_SELECT_TRIGGER_SELECTOR = [
+  '[aria-haspopup="listbox"]',
+  '[aria-haspopup="tree"]',
+  '[aria-haspopup="true"]',
+].join(',')
+
 /** ARIA / contenteditable controls that act like form fields. */
 export const ROLE_CANDIDATE_SELECTOR = [
   '[role="textbox"]',
@@ -18,6 +29,7 @@ export const ROLE_CANDIDATE_SELECTOR = [
   '[role="searchbox"]',
   '[contenteditable=""]',
   '[contenteditable="true"]',
+  CUSTOM_SELECT_TRIGGER_SELECTOR,
 ].join(',')
 
 /** The single selector used by the scanner and the observer's relevance filter. */

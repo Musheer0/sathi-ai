@@ -11,6 +11,7 @@ export interface PageHoverHooks {
 let panelHoverActive = false
 let panelHoverField: string | null = null
 let pageHoverField: string | null = null
+let lastHoveredElement: Element | null = null
 let pendingField: string | null | undefined
 let lastX = -1
 let lastY = -1
@@ -24,6 +25,11 @@ export function setPanelHover(active: boolean, fieldId: string | null): void {
 
 export function getHoveredField(): string | null {
   return pageHoverField
+}
+
+/** Element currently under the pointer, so the agent can name the hovered button or section. */
+export function getHoveredElement(): Element | null {
+  return lastHoveredElement
 }
 
 function resolveId(target: EventTarget | null): string | null {
@@ -67,14 +73,19 @@ export function startPageHover(hooks: PageHoverHooks): () => void {
   }
 
   const onPointerOver = (event: PointerEvent): void => {
+    lastHoveredElement = event.target instanceof Element ? event.target : null
     if (event.clientX === lastX && event.clientY === lastY) return
     lastX = event.clientX
     lastY = event.clientY
     queue(resolveId(event.target))
   }
   const onPointerOut = (event: PointerEvent): void => {
-    if (!event.relatedTarget) queue(null)
-    else queue(resolveId(event.relatedTarget))
+    if (!event.relatedTarget) {
+      lastHoveredElement = null
+      queue(null)
+    } else {
+      queue(resolveId(event.relatedTarget))
+    }
   }
   const onFocusIn = (event: FocusEvent): void => {
     hooks.emit({
@@ -101,6 +112,7 @@ export function startPageHover(hooks: PageHoverHooks): () => void {
     document.removeEventListener('pointerleave', onPointerOut, { capture: true })
     document.removeEventListener('focusin', onFocusIn, { capture: true })
     document.removeEventListener('focusout', onFocusOut, { capture: true })
+    lastHoveredElement = null
     if (frame) cancelAnimationFrame(frame)
   }
 }

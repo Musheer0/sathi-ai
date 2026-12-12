@@ -65,7 +65,7 @@ export function App() {
         settingsButtonRef={settingsButtonRef}
       />
       {serverTest && <p role="status" className="border-b border-sathi-border px-3 py-1 text-xs">{serverTest}</p>}
-      <div role="tablist" aria-label="Sathi views" className="grid grid-cols-2 gap-1 border-b border-sathi-border bg-white px-3 py-2">
+      <div role="tablist" aria-label="Sathi views" className="grid grid-cols-2 gap-1 border-b border-sathi-border bg-white p-1.5">
         <button
           id="fields-tab"
           type="button"
@@ -73,7 +73,7 @@ export function App() {
           aria-selected={activePanel === 'fields'}
           aria-controls="fields-panel"
           onClick={() => setActivePanel('fields')}
-          className={`rounded-lg px-3 py-2 text-xs font-medium focus-visible:outline-2 focus-visible:outline-sathi-accent ${
+          className={`rounded-lg px-3 py-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-sathi-accent ${
             activePanel === 'fields' ? 'bg-teal-50 text-teal-800' : 'text-sathi-muted hover:bg-slate-50'
           }`}
         >
@@ -86,23 +86,14 @@ export function App() {
           aria-selected={activePanel === 'assistant'}
           aria-controls="assistant-panel"
           onClick={() => setActivePanel('assistant')}
-          className={`rounded-lg px-3 py-2 text-xs font-medium focus-visible:outline-2 focus-visible:outline-sathi-accent ${
+          className={`rounded-lg px-3 py-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-sathi-accent ${
             activePanel === 'assistant' ? 'bg-indigo-50 text-indigo-800' : 'text-sathi-muted hover:bg-slate-50'
           }`}
         >
           {strings.assistant}
         </button>
       </div>
-      {snapshot && (
-        <PageInfo
-          hostname={controller.info?.hostname ?? snapshot.hostname}
-          url={controller.info?.url ?? snapshot.url}
-          title={controller.info?.title || snapshot.title}
-          fieldCount={snapshot.totalFields}
-          sectionCount={snapshot.sections.length}
-        />
-      )}
-      <main className="min-h-0 flex-1">
+      <main className="min-h-0 flex-1 overflow-hidden">
         <div
           id="fields-panel"
           role="tabpanel"
@@ -111,6 +102,15 @@ export function App() {
           style={{ display: activePanel === 'fields' ? 'flex' : 'none' }}
           className="h-full min-h-0 flex-col"
         >
+          {snapshot && (
+            <PageInfo
+              hostname={controller.info?.hostname ?? snapshot.hostname}
+              url={controller.info?.url ?? snapshot.url}
+              title={controller.info?.title || snapshot.title}
+              fieldCount={snapshot.totalFields}
+              sectionCount={snapshot.sections.length}
+            />
+          )}
           {(status === 'ready' || (status === 'empty' && sections.length > 0)) && <SearchBox onQueryChange={onQueryChange} />}
           <div className="min-h-0 flex-1" aria-label="Form fields">
             {status === 'loading' || status === 'restricted' || status === 'error' || status === 'empty' ? (
@@ -164,6 +164,7 @@ export function App() {
             onTourPrevious={controller.tourPrevious}
             onTourNext={controller.tourNext}
             onExitTour={controller.exitTour}
+            onFill={assistant.applyFill}
           />
         </div>
       </main>

@@ -21,6 +21,10 @@ const MAX_WAIT_MS = 1200
 const BACKOFF_INTERVAL_MS = 1000
 const BATCH_WINDOW_MS = 2000
 const BATCH_LIMIT = 50
+/** Safety net for widgets that appear without a mutation we can classify. */
+const PERIODIC_RESCAN_MS = 4000
+/** Let an async render finish after a Calculate/Next click. */
+const INTERACTION_RESCAN_DELAYS_MS = [350, 1200] as const
 
 const OBSERVER_CONFIG: MutationObserverInit = {
   childList: true,
@@ -68,7 +72,11 @@ function nodeRelevant(node: Node): boolean {
   }
   if (node.nodeType !== 1) return false
   const element = node as Element
-  return element.matches(RELEVANT_SELECTOR) || element.querySelector(RELEVANT_SELECTOR) !== null
+  if (element.matches(RELEVANT_SELECTOR) || element.querySelector(RELEVANT_SELECTOR) !== null) {
+    return true
+  }
+  // A web component may attach an open shadow root and render its form inside it.
+  return element.shadowRoot !== null && element.shadowRoot.querySelector(RELEVANT_SELECTOR) !== null
 }
 
 function attributeRelevant(mutation: MutationRecord, memo: WeakMap<Element, boolean>): boolean {
@@ -95,9 +103,27 @@ export function startObserver(hooks: ObserverHooks): ObserverHandle {
   let batchTimes: number[] = []
   let stopped = false
   let connected = false
+  let lastRescanAt = Date.now()
 
   const rootObserver = new MutationObserver(handleMutations)
   const shadowObservers = new Map<ShadowRoot, MutationObserver>()
+
+  function observeNewShadowRoots(nodes: ArrayLike<Node>): void {
+    const attach = (root: ShadowRoot): void => {
+      if (shadowObservers.has(root)) return
+      const observer = new MutationObserver(handleMutations)
+      observer.observe(root, OBSERVER_CONFIG)
+      shadowObservers.set(root, observer)
+    }
+    const walk = (element: Element): void => {
+      if (element.id.startsWith(OVERLAY_HOST_PREFIX)) return
+      if (element.shadowRoot) attach(element.shadowRoot)
+      for (const child of Array.from(element.children)) walk(child)
+    }
+    for (const node of Array.from(nodes)) {
+      if (node.nodeType === 1) walk(node as Element)
+    }
+  }
 
   function handleMutations(mutations: MutationRecord[]): void {
     if (stopped || !connected) return
@@ -110,6 +136,10 @@ export function startObserver(hooks: ObserverHooks): ObserverHandle {
         console.warn('[Sathi AI] high mutation rate detected; backing off rescan frequency')
         backoffAnnounced = true
       }
+    }
+
+    for (const mutation of mutations) {
+      if (mutation.type === 'childList') observeNewShadowRoots(mutation.addedNodes)
     }
 
     const memo = new WeakMap<Element, boolean>()
@@ -149,6 +179,7 @@ export function startObserver(hooks: ObserverHooks): ObserverHandle {
 
   function flushSoon(): void {
     if (stopped || !connected) return
+    if (idleHandle !== null) return
     if (typeof requestIdleCallback === 'function') {
       idleHandle = requestIdleCallback(runRescan, { timeout: 250 })
     } else {
@@ -160,6 +191,7 @@ export function startObserver(hooks: ObserverHooks): ObserverHandle {
     idleHandle = null
     if (stopped || !connected) return
     observerDebug.rescans += 1
+    lastRescanAt = Date.now()
     firstRelevantAt = 0
 
     const snapshot = buildSnapshot(hooks.tabId())
@@ -223,6 +255,13 @@ export function startObserver(hooks: ObserverHooks): ObserverHandle {
   const onHistory = (): void => forceRescan()
   const onPageHide = (): void => disconnect()
   const onPageShow = (): void => connect()
+  const onInteraction = (event: Event): void => {
+    const target = event.target
+    if (target && target instanceof Node && isOverlayNode(target)) return
+    for (const delay of INTERACTION_RESCAN_DELAYS_MS) {
+      window.setTimeout(() => { if (!stopped) forceRescan() }, delay)
+    }
+  }
 
   document.addEventListener('visibilitychange', onVisibility)
   window.addEventListener('load', onLoad)
@@ -230,6 +269,10 @@ export function startObserver(hooks: ObserverHooks): ObserverHandle {
   window.addEventListener('hashchange', onHistory)
   window.addEventListener('pagehide', onPageHide)
   window.addEventListener('pageshow', onPageShow)
+  document.addEventListener('click', onInteraction, true)
+  document.addEventListener('change', onInteraction, true)
+  document.addEventListener('animationend', onInteraction, true)
+  document.addEventListener('transitionend', onInteraction, true)
 
   const navigation = (window as unknown as {
     navigation?: { addEventListener: (type: string, listener: () => void) => void; removeEventListener: (type: string, listener: () => void) => void }
@@ -240,6 +283,10 @@ export function startObserver(hooks: ObserverHooks): ObserverHandle {
   const urlTimer = setInterval(() => {
     if (location.href !== lastUrl) {
       lastUrl = location.href
+      forceRescan()
+      return
+    }
+    if (document.visibilityState === 'visible' && Date.now() - lastRescanAt >= PERIODIC_RESCAN_MS) {
       forceRescan()
     }
   }, 2000)
@@ -257,6 +304,10 @@ export function startObserver(hooks: ObserverHooks): ObserverHandle {
       }
       clearInterval(urlTimer)
       document.removeEventListener('visibilitychange', onVisibility)
+      document.removeEventListener('click', onInteraction, true)
+      document.removeEventListener('change', onInteraction, true)
+      document.removeEventListener('animationend', onInteraction, true)
+      document.removeEventListener('transitionend', onInteraction, true)
       window.removeEventListener('load', onLoad)
       window.removeEventListener('popstate', onHistory)
       window.removeEventListener('hashchange', onHistory)

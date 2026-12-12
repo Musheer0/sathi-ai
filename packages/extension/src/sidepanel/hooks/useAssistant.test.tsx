@@ -73,6 +73,7 @@ function makeController(overrides: Partial<PageSnapshotController> = {}): PageSn
     setAgentHighlightsForTab: vi.fn(async () => ({ applied: ['sathi-field-1'], skipped: [] })),
     clearAgentHighlights: vi.fn(),
     clearAgentHighlightsForTab: vi.fn(),
+    fillFieldsForTab: vi.fn(async () => ({ applied: [], skipped: [] })),
     tourNext: vi.fn(),
     tourPrevious: vi.fn(),
     exitTour: vi.fn(),
@@ -162,6 +163,44 @@ describe('useAssistant', () => {
       'Start with your name.',
     ])
     expect(assistant.hasActiveHighlights).toBe(true)
+  })
+
+  it('stores fill proposals and only fills after approval', async () => {
+    const fillFieldsForTab = vi.fn(async () => ({ applied: ['sathi-field-1'], skipped: [] }))
+    controller = makeController({ fillFieldsForTab })
+    await act(async () => { render() })
+    agentApi.streamAgentEvents.mockImplementation(async function* () {
+      yield {
+        type: 'fill_proposal',
+        items: [{
+          ref: 'sathi-field-1',
+          label: 'Full name',
+          kind: 'text' as const,
+          value: 'Asha',
+        }],
+      }
+      yield { type: 'done' }
+    })
+
+    await act(async () => { assistant.send('Fill my name') })
+    await waitFor(() => !assistant.streaming)
+
+    const message = assistant.messages.at(-1)
+    expect(message?.fillProposals).toEqual([
+      { ref: 'sathi-field-1', label: 'Full name', kind: 'text', value: 'Asha' },
+    ])
+    expect(fillFieldsForTab).not.toHaveBeenCalled()
+
+    await act(async () => {
+      assistant.applyFill(message!.id, [{ ref: 'sathi-field-1', answer: 'Asha' }])
+    })
+    await waitFor(() => Boolean(assistant.messages.at(-1)?.fillStatus))
+
+    expect(fillFieldsForTab).toHaveBeenCalledWith(42, [{ ref: 'sathi-field-1', answer: 'Asha' }])
+    expect(assistant.messages.at(-1)?.fillStatus).toEqual({
+      applied: ['sathi-field-1'],
+      skipped: [],
+    })
   })
 
   it('aborts a running request when the captured page navigates', async () => {

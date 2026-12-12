@@ -4,9 +4,14 @@ export const fieldKinds = [
   'text',
   'email',
   'tel',
+  'url',
+  'search',
   'number',
   'date',
   'time',
+  'month',
+  'week',
+  'datetime-local',
   'select',
   'textarea',
   'radio-group',
@@ -101,6 +106,8 @@ export const PageContextSchema = z.object({
 export const UserStateSchema = z.object({
   focusedRef: refSchema.optional(),
   hoveredRef: refSchema.optional(),
+  hoveredControl: z.string().max(180).optional(),
+  hoveredSection: z.string().max(180).optional(),
   pinnedRef: refSchema.optional(),
 })
 
@@ -132,6 +139,16 @@ export const HighlightInstructionSchema = z.object({
   order: z.number().int().nonnegative().optional(),
 })
 
+/** A value the model proposes for one field. Nothing is filled until the user approves it. */
+export const FillProposalSchema = z.object({
+  ref: refSchema,
+  label: z.string().max(300),
+  kind: z.enum(fieldKinds),
+  value: z.string().min(1).max(200),
+  reason: z.string().max(120).optional(),
+  options: z.array(z.string().max(300)).max(40).optional(),
+})
+
 export const SourceSchema = z.object({
   title: z.string().max(500),
   url: z.string().url(),
@@ -147,6 +164,7 @@ export const AgentEventSchema = z.discriminatedUnion('type', [
     mode: z.enum(['set', 'tour', 'clear']),
     items: z.array(HighlightInstructionSchema).max(8),
   }),
+  z.object({ type: z.literal('fill_proposal'), items: z.array(FillProposalSchema).max(8) }),
   z.object({ type: z.literal('sources'), items: z.array(SourceSchema).max(4) }),
   z.object({ type: z.literal('done'), usage: z.record(z.string(), z.number()).optional() }),
   z.object({ type: z.literal('error'), code: z.string().max(100), message: z.string().max(500) }),
@@ -158,6 +176,7 @@ export type UserState = z.infer<typeof UserStateSchema>
 export type AgentContext = z.infer<typeof AgentContextSchema>
 export type AgentRequest = z.infer<typeof AgentRequestSchema>
 export type HighlightInstruction = z.infer<typeof HighlightInstructionSchema>
+export type FillProposal = z.infer<typeof FillProposalSchema>
 export type AgentEvent = z.infer<typeof AgentEventSchema>
 export type AgentField = z.infer<typeof AgentFieldSchema>
 

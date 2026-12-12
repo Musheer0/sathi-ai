@@ -56,12 +56,23 @@ export function normalizeType(el: Element): string {
   const tag = el.tagName.toLowerCase()
   if (tag === 'input') {
     const type = el.getAttribute('type')?.toLowerCase() ?? 'text'
-    return ['hidden', 'submit', 'button', 'reset', 'image'].includes(type) ? 'text' : type
+    if (['hidden', 'submit', 'button', 'reset', 'image'].includes(type)) return 'text'
+    // React-select and similar kits render a text input with role=combobox (or
+    // aria-haspopup) as the visible control for a custom dropdown.
+    if (type === 'text' || type === 'search') {
+      const role = el.getAttribute('role')
+      if (role === 'combobox' || role === 'listbox') return 'combobox'
+      const popup = el.getAttribute('aria-haspopup')
+      if (popup === 'listbox' || popup === 'tree' || popup === 'true') return 'combobox'
+    }
+    return type
   }
   if (tag === 'select') return 'select'
   if (tag === 'textarea') return 'textarea'
   const role = el.getAttribute('role')
   if (role) return role
+  const hasPopup = el.getAttribute('aria-haspopup')
+  if (hasPopup === 'listbox' || hasPopup === 'tree' || hasPopup === 'true') return 'select'
   if (el.hasAttribute('contenteditable')) return 'textbox'
   return tag
 }
@@ -298,6 +309,80 @@ export function getOptions(select: HTMLSelectElement): SelectOptionsResult {
   })
 
   return { options, optionsTruncated: Math.max(0, all.length - OPTIONS_MAX_COUNT) }
+}
+
+const OPTION_LIKE_SELECTOR =
+  '[role="option"],[role="menuitemradio"],[role="menuitemcheckbox"],[role="treeitem"]'
+
+function optionsFromNodes(nodes: Element[]): SelectOptionsResult | null {
+  if (nodes.length === 0) return null
+  const visible = nodes.slice(0, OPTIONS_MAX_COUNT)
+  return {
+    options: visible.map((node, index) => {
+      const label = cap(getLabelText(node), LABEL_MAX_CHARS)
+      const value = node.getAttribute('data-value') ?? node.getAttribute('value') ?? label
+      return {
+        label,
+        value,
+        disabled: node.getAttribute('aria-disabled') === 'true' ||
+          (node instanceof HTMLOptionElement && node.disabled),
+        isPlaceholder: index === 0 && (value === '' || /^(?:select|choose|pick|please select)/iu.test(label)),
+      }
+    }),
+    optionsTruncated: Math.max(0, nodes.length - OPTIONS_MAX_COUNT),
+  }
+}
+
+/** The native select backing a custom dropdown, if it is still in the DOM. */
+export function getBackingSelect(el: Element): HTMLSelectElement | null {
+  const root = el.getRootNode()
+  for (const attribute of ['aria-controls', 'aria-owns']) {
+    for (const id of (el.getAttribute(attribute) ?? '').split(/\s+/u).filter(Boolean)) {
+      const target = findById(root, id)
+      if (target instanceof HTMLSelectElement) return target
+    }
+  }
+  const own = el.querySelector('select')
+  if (own instanceof HTMLSelectElement) return own
+  const container = el.closest(
+    'label,fieldset,td,[role="group"],[class*="field" i],[class*="form-group" i],[class*="control" i]',
+  )
+  const nearby = container?.querySelector('select')
+  if (nearby instanceof HTMLSelectElement) return nearby
+  const previous = el.previousElementSibling
+  if (previous instanceof HTMLSelectElement) return previous
+  return null
+}
+
+/**
+ * Options for a native select, a role=combobox trigger, or a custom listbox.
+ * Custom widgets either expose a role=option list (while open) or keep a hidden
+ * native select as their data source; both are readable without touching values.
+ */
+export function getControlOptions(el: Element): SelectOptionsResult | null {
+  if (el instanceof HTMLSelectElement) return getOptions(el)
+
+  const root = el.getRootNode()
+  for (const attribute of ['aria-controls', 'aria-owns']) {
+    for (const id of (el.getAttribute(attribute) ?? '').split(/\s+/u).filter(Boolean)) {
+      const target = findById(root, id)
+      if (!target) continue
+      const options = optionsFromNodes(Array.from(target.querySelectorAll(OPTION_LIKE_SELECTOR)))
+      if (options) return options
+    }
+  }
+
+  const ownOptions = optionsFromNodes(Array.from(el.querySelectorAll(OPTION_LIKE_SELECTOR)))
+  if (ownOptions) return ownOptions
+
+  const select = getBackingSelect(el)
+  if (select) return getOptions(select)
+
+  const container = el.closest(
+    'label,fieldset,td,[role="group"],[class*="field" i],[class*="form-group" i],[class*="control" i]',
+  )
+  const popup = container?.querySelector('[role="listbox"],[role="tree"],[role="menu"]')
+  return popup ? optionsFromNodes(Array.from(popup.querySelectorAll(OPTION_LIKE_SELECTOR))) : null
 }
 
 function labelsForControl(el: Element): Element[] {

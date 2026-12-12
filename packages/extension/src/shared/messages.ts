@@ -31,6 +31,12 @@ export type ExtensionMessage =
       scroll: boolean
     }
   | { type: 'CLEAR_AGENT_HIGHLIGHTS'; tabId: number; origin: 'panel' }
+  | {
+      type: 'FILL_FIELDS'
+      tabId: number
+      origin: 'panel'
+      items: Array<{ fieldId: string; answer: string }>
+    }
   | { type: 'TOUR_NEXT'; tabId: number; origin: 'panel' }
   | { type: 'TOUR_PREV'; tabId: number; origin: 'panel' }
   | { type: 'TOUR_EXIT'; tabId: number; origin: 'panel' }
@@ -71,6 +77,12 @@ export function isHighlightApplicationResult(value: unknown): value is Highlight
     value['skipped'].every((ref) => typeof ref === 'string')
 }
 
+export type FillApplicationResult = HighlightApplicationResult
+
+export function isFillApplicationResult(value: unknown): value is FillApplicationResult {
+  return isHighlightApplicationResult(value)
+}
+
 const MESSAGE_TYPES = new Set<MessageType>([
   'GET_PAGE_SNAPSHOT',
   'GET_AGENT_CONTEXT',
@@ -79,6 +91,7 @@ const MESSAGE_TYPES = new Set<MessageType>([
   'HIGHLIGHT_FIELD',
   'HIGHLIGHT_FIELDS',
   'CLEAR_AGENT_HIGHLIGHTS',
+  'FILL_FIELDS',
   'TOUR_NEXT',
   'TOUR_PREV',
   'TOUR_EXIT',
@@ -141,6 +154,19 @@ export function isExtensionMessage(value: unknown): value is ExtensionMessage {
         Number.isInteger(value['total']) &&
         Number(value['total']) >= 0 &&
         typeof value['ref'] === 'string'
+      )
+    case 'FILL_FIELDS':
+      return (
+        Array.isArray(value['items']) &&
+        value['items'].length > 0 &&
+        value['items'].length <= 8 &&
+        value['items'].every((item) =>
+          isRecord(item) &&
+          /^sathi-field-\d+$/u.test(String(item['fieldId'])) &&
+          typeof item['answer'] === 'string' &&
+          item['answer'].length >= 1 &&
+          item['answer'].length <= 200,
+        )
       )
     case 'FOCUS_FIELD':
       return typeof value['fieldId'] === 'string'

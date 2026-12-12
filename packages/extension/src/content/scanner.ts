@@ -46,7 +46,9 @@ function isInsideOverlay(el: Element): boolean {
 function isRedundantCustom(el: Element): boolean {
   if (isNativeControl(el)) return false
   if (el.closest(NATIVE_CANDIDATE_SELECTOR)) return true
-  if (el.querySelector(NATIVE_CANDIDATE_SELECTOR)) return true
+  const wrapped = Array.from(el.querySelectorAll(NATIVE_CANDIDATE_SELECTOR))
+  // A hidden native select behind a custom dropdown must not swallow the visible trigger.
+  if (wrapped.some((native) => !styleHidesControl(native))) return true
   let parent = el.parentElement
   while (parent) {
     if (!isNativeControl(parent) && parent.matches(CANDIDATE_SELECTOR)) return true
@@ -97,7 +99,22 @@ function hasNonEmptyBox(el: Element): boolean {
   return rect.width > 0 || rect.height > 0
 }
 
-/** The styling patterns commonly used to hide a real checkbox/radio/file input. */
+/** Own-style hiding used by both real controls and their custom replacements. */function styleHidesControl(el: Element): boolean {
+  const style = getComputedStyle(el)
+  const clip = `${style.clipPath || ''} ${style.clip || ''}`
+  return (
+    style.display === 'none' ||
+    style.visibility === 'hidden' ||
+    style.visibility === 'collapse' ||
+    Number(style.opacity) === 0 ||
+    /inset\s*\(|rect\s*\(\s*0(px)?\s*,/i.test(clip) ||
+    parseFloat(style.width) <= 1 ||
+    parseFloat(style.height) <= 1 ||
+    Number.parseFloat(style.left) <= -999 ||
+    Number.parseFloat(style.top) <= -999
+  )
+}
+
 function isStyledHiddenControl(el: Element): boolean {
   const type = el.getAttribute('type')?.toLowerCase() ?? ''
   const controlLike =
@@ -109,16 +126,89 @@ function isStyledHiddenControl(el: Element): boolean {
     el.matches('[role="checkbox"],[role="radio"],[role="switch"]')
   if (!semantic) return false
 
-  const style = getComputedStyle(el)
-  const clip = `${style.clipPath || ''} ${style.clip || ''}`
-  return (
-    Number(style.opacity) === 0 ||
-    /inset\s*\(|rect\s*\(\s*0(px)?\s*,/i.test(clip) ||
-    parseFloat(style.width) <= 1 ||
-    parseFloat(style.height) <= 1 ||
-    Number.parseFloat(style.left) <= -999 ||
-    Number.parseFloat(style.top) <= -999
-  )
+  return styleHidesControl(el)
+}
+
+/** True for a widget that opens a list/tree of choices (native select excluded). */
+function isCustomDropdown(el: Element): boolean {
+  if (el.matches('select')) return false
+  const popup = el.getAttribute('aria-haspopup')
+  return el.getAttribute('role') === 'combobox' ||
+    popup === 'listbox' ||
+    popup === 'tree' ||
+    popup === 'true'
+}
+
+/**
+ * The rendered box around a visually hidden custom dropdown. React-select and
+ * similar kits draw the control in a wrapper while keeping a 0-opacity input.
+ */
+function visibleShellFor(el: Element): Element | null {
+  let current = el.parentElement
+  let depth = 0
+  while (current && depth < 5) {
+    if (styleVisibleByCss(current) && hasUsableBox(current)) return current
+    current = current.parentElement
+    depth += 1
+  }
+  current = el.parentElement
+  depth = 0
+  while (current && depth < 5) {
+    if (styleVisibleByCss(current) && hasNonEmptyBox(current)) return current
+    current = current.parentElement
+    depth += 1
+  }
+  return null
+}
+
+function hasUsableBox(el: Element): boolean {
+  const rect = el.getBoundingClientRect()
+  return rect.width >= 8 && rect.height >= 8
+}
+
+/**
+ * Controls that UI kits commonly hide behind a custom widget: a native select
+ * replaced by a styled dropdown, or a file input replaced by an upload button.
+ */
+function isProxyHiddenControl(el: Element): boolean {
+  return el.matches('select') || el.matches('input[type="file"]')
+}
+
+/** True when every ancestor is rendered; the control itself may be visually hidden. */
+function ancestorsRendered(el: Element): boolean {
+  let ancestor = el.parentElement
+  while (ancestor) {
+    const style = getComputedStyle(ancestor)
+    if (
+      style.display === 'none' ||
+      style.visibility === 'hidden' ||
+      style.visibility === 'collapse' ||
+      Number(style.opacity) === 0
+    ) {
+      return false
+    }
+    ancestor = ancestor.parentElement
+  }
+  return true
+}
+
+const CUSTOM_TRIGGER_SELECTOR =
+  '[role="combobox"],[aria-haspopup="listbox"],[aria-haspopup="tree"],[aria-haspopup="true"]'
+
+/** The visible custom dropdown that proxies a hidden native select, if any. */
+function visibleCustomTrigger(el: Element): Element | null {
+  const container = el.closest(
+    'label,fieldset,td,[role="group"],[class*="field" i],[class*="form-group" i],[class*="control" i]',
+  ) ?? el.parentElement
+  if (!container) return null
+  const selector = el.matches('input[type="file"]')
+    ? `${CUSTOM_TRIGGER_SELECTOR},button,[role="button"]`
+    : CUSTOM_TRIGGER_SELECTOR
+  for (const trigger of Array.from(container.querySelectorAll(selector))) {
+    if (trigger === el || trigger.contains(el) || el.contains(trigger)) continue
+    if (isVisible(trigger)) return trigger
+  }
+  return null
 }
 
 function labelsFor(el: Element): Element[] {
@@ -143,6 +233,16 @@ function visibleLabelFor(el: Element): Element | null {
 
 /** Returns the visible label box for a styled-hidden control, else the element itself. */
 export function getVisualTarget(el: Element): Element {
+  // Custom widgets proxying a hidden select/file input come first: the visible
+  // trigger is a better highlight target than the label beside it.
+  if (isProxyHiddenControl(el) && styleHidesControl(el)) {
+    return visibleCustomTrigger(el) ?? visibleLabelFor(el) ?? el
+  }
+  // React-select style widgets keep a 0-opacity combobox input; point at the
+  // rendered control wrapper instead.
+  if (isCustomDropdown(el) && styleHidesControl(el)) {
+    return visibleShellFor(el) ?? visibleLabelFor(el) ?? el
+  }
   if (isStyledHiddenControl(el)) {
     const label = visibleLabelFor(el)
     if (label) return label
@@ -156,6 +256,23 @@ export function isVisible(el: Element): boolean {
 
   // A visually hidden native control paired with a visible label is still a field.
   if (isStyledHiddenControl(el) && visibleLabelFor(el)) return true
+
+  // A hidden native select/file input replaced by a custom widget is still a field.
+  if (isProxyHiddenControl(el) && styleHidesControl(el)) {
+    if (!ancestorsRendered(el)) return false
+    const trigger = visibleCustomTrigger(el)
+    // The visible custom dropdown is the canonical field for a hidden select;
+    // a hidden file input has no candidate replacement, so it stays listable.
+    if (el.matches('select') && trigger) return false
+    return visibleLabelFor(el) !== null || trigger !== null
+  }
+
+  // A visually hidden custom dropdown (React-select style) is still a field
+  // when its rendered wrapper or label is visible.
+  if (isCustomDropdown(el) && styleHidesControl(el)) {
+    if (!ancestorsRendered(el)) return false
+    return visibleShellFor(el) !== null || visibleLabelFor(el) !== null
+  }
 
   const cssVisible = typeof el.checkVisibility === 'function'
     ? el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })
@@ -202,7 +319,7 @@ export function scanElements(root: ScanRoot = document): ScannedElement[] {
           readOnly:
             booleanAttribute(el, 'readOnly') ||
             el.hasAttribute('readonly') ||
-            el.getAttribute('aria-readonly') === 'true' ||
+            (el.getAttribute('aria-readonly') === 'true' && !isCustomDropdown(el)) ||
             el.getAttribute('contenteditable') === 'false',
           required: booleanAttribute(el, 'required') || el.getAttribute('aria-required') === 'true',
           visualTarget: getVisualTarget(el),

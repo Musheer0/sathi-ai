@@ -10,11 +10,18 @@ import type { FormField, PageSnapshot } from '@shared/types'
 import { highlightManager } from './highlight'
 import { isVisible } from './scanner'
 import { references } from './references'
-import { getHoveredField } from './pageHover'
+import { getHoveredElement, getHoveredField } from './pageHover'
 
 export const INCLUDE_FILLED_STATE = true
 const MAX_INSTRUCTIONS = 3000
 const MAX_CONTEXT_ITEMS = 40
+const MAX_BUTTONS = 60
+const MAX_HOVER_LABEL = 180
+const CONTROL_SELECTOR =
+  'button,a,summary,[role="button"],[role="link"],[role="tab"],[role="menuitem"],[aria-haspopup="listbox"],[aria-haspopup="tree"],[aria-haspopup="true"],[aria-haspopup="menu"],input[type="submit"],input[type="button"],input[type="reset"],[onclick]'
+const SECTION_SELECTOR =
+  'section,fieldset,form,dialog,[role="dialog"],[role="region"],[role="tabpanel"],[role="group"],[class*="modal" i],[class*="card" i]'
+const SECTION_HEADING_SELECTOR = 'legend,h1,h2,h3,h4,h5,h6'
 const HELP_PATTERN = /help|hint|instruction|note|alert|info|notice|guideline/i
 const STEP_PATTERN = /\b(?:step|page)\s+\d{1,2}\s+(?:of|\/)\s+\d{1,2}\b/i
 const EDITABLE_TEXT_SELECTOR =
@@ -78,18 +85,8 @@ export function getPageContext(): PageContext {
   }
 
   const buttons: string[] = []
-  for (const element of Array.from(document.querySelectorAll(
-    'button,a,[role="button"],[role="link"],input[type="submit"],input[type="button"],[onclick]',
-  ))) {
-    const labelFallback = [
-      element.getAttribute('aria-label'),
-      element.getAttribute('title'),
-      element.matches('input[type="submit"],input[type="button"]')
-        ? element.getAttribute('value')
-        : null,
-    ].find((value) => value?.trim())
-    const text = visibleText(element, 200) || redactUntrustedText(labelFallback ?? '').trim()
-    addUnique(buttons, text, MAX_CONTEXT_ITEMS)
+  for (const element of Array.from(document.querySelectorAll(CONTROL_SELECTOR))) {
+    addUnique(buttons, actionLabel(element), MAX_BUTTONS)
   }
 
   let stepIndicator: string | undefined
@@ -146,15 +143,91 @@ function safeText(value: string | undefined): string | undefined {
   return sanitized || undefined
 }
 
+function accessibleName(element: Element, maxLength: number): string {
+  const labelledBy = element.getAttribute('aria-labelledby')
+  if (labelledBy) {
+    const parts = labelledBy.split(/\s+/u)
+      .map((id) => element.ownerDocument.getElementById(id))
+      .filter((node): node is HTMLElement => node !== null)
+      .map((node) => visibleText(node, maxLength))
+      .filter(Boolean)
+      .join(' ')
+    if (parts) return parts
+  }
+  const text = redactUntrustedText(element.getAttribute('aria-label') ?? '')
+    .replace(/\s+/gu, ' ')
+    .trim()
+  if (!text) return ''
+  return text.length > maxLength ? `${text.slice(0, maxLength - 1)}…` : text
+}
+
+/** Visible label for a button, link or other action control. */
+function actionLabel(element: Element): string {
+  if (element.matches('input[type="submit"],input[type="button"],input[type="reset"]')) {
+    const value = safeText(element.getAttribute('value') ?? '')
+    if (value) return value.slice(0, MAX_HOVER_LABEL)
+  }
+  return (
+    visibleText(element, MAX_HOVER_LABEL) ||
+    accessibleName(element, MAX_HOVER_LABEL) ||
+    safeText(element.getAttribute('title') ?? '')?.slice(0, MAX_HOVER_LABEL) ||
+    ''
+  )
+}
+
+function sectionLabel(section: Element): string {
+  const labelled = accessibleName(section, MAX_HOVER_LABEL)
+  if (labelled) return labelled
+  for (const heading of Array.from(section.querySelectorAll(SECTION_HEADING_SELECTOR))) {
+    if (heading.closest(SECTION_SELECTOR) !== section) continue
+    const text = visibleText(heading, MAX_HOVER_LABEL)
+    if (text) return text
+  }
+  return ''
+}
+
+/**
+ * Names the control and section under the user's pointer so the agent can say
+ * "the Save button in Personal details" instead of guessing from the snapshot.
+ */
+export function hoverContextFor(element: Element): { control: string; section: string } {
+  const controlElement = element.closest(CONTROL_SELECTOR)
+  const control = controlElement ? actionLabel(controlElement) : ''
+  let sectionElement: Element | null = element
+  let section = ''
+  for (let hop = 0; sectionElement && hop <= 8; hop += 1) {
+    if (sectionElement.matches(SECTION_SELECTOR)) {
+      section = sectionLabel(sectionElement)
+      if (section) break
+    }
+    sectionElement = sectionElement.parentElement
+  }
+  return {
+    control: control.slice(0, MAX_HOVER_LABEL),
+    section: section.slice(0, MAX_HOVER_LABEL),
+  }
+}
+
 function publicField(field: FormField): AgentField {
   const label = safeText(field.label) ?? 'Unlabeled field'
-  const kind = field.type === 'radio'
-    ? 'radio-group'
-    : field.type === 'checkbox-group'
-      ? 'checkbox-group'
-      : field.type
+  // A custom dropdown with or without readable options is still a select as far
+  // as the assistant is concerned. This includes React-select style widgets
+  // whose visible control is a native <input role="combobox" aria-haspopup>.
+  // When the option list is closed, the user can approve the exact visible
+  // label and the content script will pick it after opening the menu.
+  const customSelect = field.type === 'combobox' ||
+    field.type === 'listbox' ||
+    (field.kind === 'custom' && field.type === 'select')
+  const kind = customSelect
+    ? 'select'
+    : field.type === 'radio'
+      ? 'radio-group'
+      : field.type === 'checkbox-group'
+        ? 'checkbox-group'
+        : field.type
   const permittedKind = [
-    'text', 'email', 'tel', 'number', 'date', 'time', 'select', 'textarea',
+    'text', 'email', 'tel', 'url', 'search', 'number', 'date', 'time',
+    'month', 'week', 'datetime-local', 'select', 'textarea',
     'radio-group', 'checkbox', 'checkbox-group', 'file', 'password', 'range', 'color',
   ].includes(kind) ? kind as AgentField['kind'] : 'custom'
   const base = {
@@ -221,9 +294,13 @@ export function getUserState(): UserState {
   const focused = document.activeElement ? references.idForElement(document.activeElement) : null
   const { hoveredRef: panelHoveredRef, pinnedRef } = highlightManager.getInteractionRefs()
   const hoveredRef = panelHoveredRef ?? getHoveredField()
+  const hoveredElement = getHoveredElement()
+  const hover = hoveredElement ? hoverContextFor(hoveredElement) : { control: '', section: '' }
   return {
     ...(focused ? { focusedRef: focused } : {}),
     ...(hoveredRef ? { hoveredRef } : {}),
+    ...(hover.control ? { hoveredControl: hover.control } : {}),
+    ...(hover.section ? { hoveredSection: hover.section } : {}),
     ...(pinnedRef ? { pinnedRef } : {}),
   }
 }

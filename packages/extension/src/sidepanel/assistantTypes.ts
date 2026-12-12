@@ -1,4 +1,4 @@
-import type { AgentEvent, HighlightInstruction } from '@sathi/shared'
+import type { AgentEvent, FillProposal, HighlightInstruction } from '@sathi/shared'
 
 export type AssistantSource = Extract<AgentEvent, { type: 'sources' }>['items'][number]
 
@@ -11,6 +11,9 @@ export interface AssistantUiMessage {
   appliedRefs?: string[]
   skippedRefs?: string[]
   sources?: AssistantSource[]
+  fillProposals?: FillProposal[]
+  fillStatus?: { applied: string[]; skipped: string[] }
+  fillError?: boolean
   searched?: boolean
   error?: {
     code: string

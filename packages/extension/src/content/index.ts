@@ -5,6 +5,7 @@ import { observerDebug, startObserver } from './observer'
 import { setPanelHover, startPageHover } from './pageHover'
 import { buildSnapshot, references } from './references'
 import { getAgentContext } from './agentContext'
+import { applyFill } from './fill'
 
 /** Double-injection guard: survives extension reinjection into the same tab. */
 const LOADED_FLAG = Symbol.for('sathi-ai/content-loaded')
@@ -85,6 +86,14 @@ function main(): void {
       case 'CLEAR_AGENT_HIGHLIGHTS':
         if (message.origin === 'panel') highlightManager.clearAgentHighlights()
         return false
+      case 'FILL_FIELDS': {
+        if (message.origin !== 'panel') return false
+        void applyFill(message.items).then(
+          (result) => sendResponse(result),
+          () => sendResponse({ applied: [], skipped: message.items.map((item) => item.fieldId) }),
+        )
+        return true
+      }
       case 'TOUR_NEXT':
         if (message.origin === 'panel') highlightManager.tourNext()
         return false

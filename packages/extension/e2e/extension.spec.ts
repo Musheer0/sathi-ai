@@ -83,6 +83,96 @@ test('dynamically added fields appear quickly without changing existing ids', as
   for (const id of idsBefore) expect(idsAfter).toContain(id)
 })
 
+test('picks up fields generated after Calculate, including custom dropdowns, radios and file uploads', async ({ context, extensionId, page }) => {
+  await page.goto(`${BASE}/generated.html?sathi-test=1`)
+  const tabId = await tabIdFor(context, extensionId, '/test-pages/generated.html')
+  const panel = await openPanel(context, extensionId, tabId)
+  await expect(panel.getByTestId('status')).toHaveText('Ready')
+  expect(await panelFieldCount(panel)).toBe(3)
+
+  await page.getByRole('button', { name: 'Calculate' }).click()
+  await expect(panel.getByTestId('field-count')).toHaveText('7 fields', { timeout: 10_000 })
+  await expect(panel.getByText('Computed tax')).toBeVisible()
+  await expect(panel.getByText('Filing frequency')).toBeVisible()
+  await expect(panel.getByText('Supporting invoice')).toBeVisible()
+  await expect(panel.getByText('Shadow field')).toBeVisible()
+  await expect(panel.getByText(/Radio group · 2 options/)).toBeVisible()
+
+  const filingRow = panel.locator('[data-field-id]').filter({ hasText: 'Filing frequency' }).first()
+  await expect(filingRow.getByText(/Dropdown · 3 options/)).toBeVisible()
+  await filingRow.getByRole('button', { name: 'Show options' }).click()
+  await expect(filingRow.getByText('Quarterly')).toBeVisible()
+})
+
+test('fills approved values on the live page and skips read-only and file fields', async ({ context, extensionId, page }) => {
+  await page.goto(`${BASE}/generated.html?sathi-test=1`)
+  const tabId = await tabIdFor(context, extensionId, '/test-pages/generated.html')
+  const panel = await openPanel(context, extensionId, tabId)
+  await expect(panel.getByTestId('status')).toHaveText('Ready')
+
+  await page.getByRole('button', { name: 'Calculate' }).click()
+  await expect(panel.getByTestId('field-count')).toHaveText('7 fields', { timeout: 10_000 })
+
+  const refFor = async (label: string): Promise<string> => {
+    const value = await panel
+      .locator('[data-field-id]')
+      .filter({ hasText: label })
+      .first()
+      .getAttribute('data-field-id')
+    if (!value) throw new Error(`No field row for ${label}`)
+    return value
+  }
+
+  const items = [
+    { fieldId: await refFor('Taxpayer category'), answer: 'Regular taxpayer' },
+    { fieldId: await refFor('Net taxable income'), answer: '1250' },
+    { fieldId: await refFor('Computed tax'), answer: '999' },
+    { fieldId: await refFor('Filing frequency'), answer: 'Quarterly' },
+    { fieldId: await refFor('Filing period'), answer: 'Quarterly' },
+    { fieldId: await refFor('Supporting invoice'), answer: 'invoice.pdf' },
+    { fieldId: await refFor('Shadow field'), answer: 'Late value' },
+  ]
+
+  const result = await panel.evaluate(async ({ targetTabId, fillItems }) => chrome.tabs.sendMessage(targetTabId, {
+    type: 'FILL_FIELDS', tabId: targetTabId, origin: 'panel', items: fillItems,
+  }), { targetTabId: tabId, fillItems: items }) as { applied: string[]; skipped: string[] }
+
+  expect(result.applied).toHaveLength(5)
+  expect(result.skipped).toHaveLength(2)
+  expect(await page.locator('#taxpayer').inputValue()).toBe('regular')
+  expect(await page.locator('#income').inputValue()).toBe('1250')
+  expect(await page.locator('#filing-frequency').inputValue()).toBe('q')
+  expect(await page.locator('input[name="period"][value="q"]').isChecked()).toBe(true)
+  expect(await page.locator('#computed-tax').inputValue()).toBe('')
+  expect(await page.locator('#shadow-input').inputValue()).toBe('Late value')
+  expect(await page.locator('#invoice').evaluate((input) =>
+    (input as HTMLInputElement).files?.length ?? 0)).toBe(0)
+})
+
+test('detects and fills a React-select style combobox input', async ({ context, extensionId, page }) => {
+  await page.goto(`${BASE}/react-select.html?sathi-test=1`)
+  const tabId = await tabIdFor(context, extensionId, '/test-pages/react-select.html')
+  const panel = await openPanel(context, extensionId, tabId)
+  await expect(panel.getByTestId('status')).toHaveText('Ready')
+  await expect(panel.getByTestId('field-count')).toHaveText('1 fields')
+
+  const row = panel.locator('[data-field-id]').filter({ hasText: 'Tax payer' }).first()
+  await expect(row).toBeVisible()
+  const fieldId = await row.getAttribute('data-field-id')
+  if (!fieldId) throw new Error('No field row for Tax payer')
+
+  const result = await panel.evaluate(async ({ targetTabId, items }) => chrome.tabs.sendMessage(targetTabId, {
+    type: 'FILL_FIELDS', tabId: targetTabId, origin: 'panel', items,
+  }), { targetTabId: tabId, items: [{ fieldId, answer: 'Composition taxpayer' }] }) as {
+    applied: string[]
+    skipped: string[]
+  }
+
+  expect(result.applied).toEqual([fieldId])
+  expect(result.skipped).toEqual([])
+  await expect(page.locator('#tax-value')).toHaveText('Composition taxpayer')
+})
+
 test('switching tabs updates the hostname', async ({ context, extensionId, page }) => {
   const tabId = await tabIdFor(context, extensionId, '/test-pages/simple.html')
   const panel = await openPanel(context, extensionId, tabId)
@@ -140,4 +230,12 @@ test('assistant settings and fields remain usable at narrow panel widths', async
     await panel.getByRole('tab', { name: 'ಫೀಲ್ಡ್‌ಗಳು' }).click()
     await expect(panel.getByRole('button', { name: 'Expand all' })).toBeVisible()
   }
+
+  await panel.setViewportSize({ width: 320, height: 600 })
+  await panel.getByRole('tab', { name: 'ಸಹಾಯಕ' }).click()
+  await expect(panel.getByRole('heading', { name: 'ನಾನು ಹೇಗೆ ಸಹಾಯ ಮಾಡಲಿ?' })).toBeVisible()
+  await expect(composer).toBeVisible()
+  const composerBox = await composer.boundingBox()
+  expect(composerBox).not.toBeNull()
+  expect(composerBox!.y + composerBox!.height).toBeLessThanOrEqual(600)
 })

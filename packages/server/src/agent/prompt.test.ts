@@ -3,10 +3,11 @@ import { languageInstruction, PROMPT_VERSION, SYSTEM_PROMPT } from './prompt.js'
 
 describe('system prompt asset', () => {
   it('loads the versioned prompt with its hard-rule section', () => {
-    expect(PROMPT_VERSION).toBe('sathi-phase2-v1')
+    expect(PROMPT_VERSION).toBe('sathi-phase4-v1')
     expect(SYSTEM_PROMPT).toContain('# Hard rules')
     expect(SYSTEM_PROMPT).toContain('Never ask for, repeat or request personal data')
-    expect(SYSTEM_PROMPT).toContain('You cannot and must not fill, click, submit or change anything on the page')
+    expect(SYSTEM_PROMPT).toContain('# Filling fields')
+    expect(SYSTEM_PROMPT).toContain('You never fill, click, submit or change the page yourself')
   })
 
   it('adds an explicit language instruction only for a selected language', () => {

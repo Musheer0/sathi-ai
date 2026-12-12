@@ -1,6 +1,6 @@
 import type { FieldOption, FormField, FormSection, LabelSource, Confidence } from '@shared/types'
 import { SENSITIVE_AUTOCOMPLETE_TOKENS, SENSITIVE_IDENTIFIER_PATTERN } from '@shared/constants'
-import { computeLabelMeta, getLabelText, getOptions, humanizeName, normalizeType } from './labels'
+import { computeLabelMeta, getControlOptions, getLabelText, humanizeName, normalizeType } from './labels'
 import { isListable, type ScannedElement } from './scanner'
 
 export interface GroupedField extends FormField {
@@ -280,7 +280,7 @@ function optionLabels(bucket: GroupBucket): FieldOption[] {
   }))
 }
 
-function isSensitive(el: Element, type: string, label: string): boolean {
+export function isSensitive(el: Element, type: string, label: string): boolean {
   const autocompleteTokens = (el.getAttribute('autocomplete') ?? '').toLowerCase().split(/\s+/u)
   const sensitiveAutocomplete = autocompleteTokens.some(
     (token) => SENSITIVE_AUTOCOMPLETE_TOKENS.has(token) || token.startsWith('cc-'),
@@ -310,7 +310,7 @@ function buildField(
   const type = bucket.type
   // Option metadata is kept separate from control state; raw field contents
   // are reduced to booleans locally before any agent-context snapshot is made.
-  const options = type === 'select' ? getOptions(primary as HTMLSelectElement) : undefined
+  const controlOptions = bucket.members.length === 1 ? getControlOptions(primary) : null
   const section = sections.get(primary) ?? { key: 'general', title: 'General', confidence: 'low' as Confidence }
   const form = primary.closest('form')
   const label = bucket.members.length > 1 ? groupLabel(bucket) : { label: meta.label, source: meta.labelSource }
@@ -336,8 +336,8 @@ function buildField(
     disabled: flags.disabled,
     readOnly: flags.readOnly,
     visible: flags.visible,
-    options: bucket.members.length > 1 ? optionLabels(bucket) : options?.options,
-    optionsTruncated: options?.optionsTruncated,
+    options: bucket.members.length > 1 ? optionLabels(bucket) : controlOptions?.options,
+    optionsTruncated: bucket.members.length > 1 ? undefined : controlOptions?.optionsTruncated,
     sectionId: `section-${hashKey(section.key)}`,
     sectionTitle: section.title,
     parentTitle: section.parentTitle,

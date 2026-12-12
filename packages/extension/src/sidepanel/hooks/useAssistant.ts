@@ -30,6 +30,10 @@ export interface AssistantController {
   retry: () => void
   applyHighlights: (items: NonNullable<AssistantUiMessage['highlights']>, mode: 'set' | 'tour') => void
   clearHighlights: () => void
+  applyFill: (
+    messageId: string,
+    items: Array<{ ref: string; answer: string }>,
+  ) => void
 }
 
 export function useAssistant(
@@ -256,6 +260,25 @@ export function useAssistant(
     setHasActiveHighlights(false)
   }, [controller.activeTabId, controller.clearAgentHighlightsForTab])
 
+  const applyFill = useCallback((
+    messageId: string,
+    items: Array<{ ref: string; answer: string }>,
+  ) => {
+    const tabId = controller.activeTabId
+    if (tabId === null || items.length === 0) return
+    void controller.fillFieldsForTab(tabId, items).then(
+      (result) => updateMessage(messageId, (message) => ({
+        ...message,
+        fillStatus: { applied: result.applied, skipped: result.skipped },
+        fillError: false,
+      })),
+      () => updateMessage(messageId, (message) => ({
+        ...message,
+        fillError: true,
+      })),
+    )
+  }, [controller.activeTabId, controller.fillFieldsForTab, updateMessage])
+
   return {
     messages,
     streaming,
@@ -267,6 +290,7 @@ export function useAssistant(
     retry,
     applyHighlights,
     clearHighlights,
+    applyFill,
   }
 }
 
@@ -329,6 +353,18 @@ async function handleEvent(
           skippedRefs: event.items.map((item) => item.ref),
         }))
       }
+      return
+    case 'fill_proposal':
+      updateMessage(assistantMessageId, (message) => {
+        const merged = new Map((message.fillProposals ?? []).map((item) => [item.ref, item]))
+        for (const item of event.items) merged.set(item.ref, item)
+        return {
+          ...message,
+          fillProposals: Array.from(merged.values()).slice(0, 8),
+          fillStatus: undefined,
+          fillError: false,
+        }
+      })
       return
     case 'sources':
       updateMessage(assistantMessageId, (message) => ({ ...message, sources: event.items }))

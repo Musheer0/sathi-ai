@@ -32,8 +32,8 @@ export function Header({
 }: HeaderProps) {
   const spinning = status === 'loading'
   return (
-    <header className="flex items-center gap-2 border-b border-sathi-border bg-white px-3 py-2.5">
-      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true" className="shrink-0">
+    <header className="flex items-center gap-2 border-b border-sathi-border bg-white px-3 py-2">
+      <svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true" className="shrink-0">
         <defs>
           <linearGradient id="sathi-mark" x1="0" y1="0" x2="1" y2="1">
             <stop offset="0" stopColor="#14b8a6" />
@@ -44,7 +44,7 @@ export function Header({
         <path d="M23 9c-2-2-5-3-8-2-4 1-6 5-5 9 1 3 4 5 7 5 4 1 6 3 5 5-1 2-4 3-7 1"
           fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" />
       </svg>
-      <h1 className="text-[15px] font-semibold tracking-tight">Sathi AI</h1>
+      <h1 className="text-[14px] font-semibold tracking-tight">Sathi AI</h1>
       <span data-testid="status" className={`ml-1 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ${STATUS_CLASS[status]}`}>
         {STATUS_LABEL[status]}
       </span>

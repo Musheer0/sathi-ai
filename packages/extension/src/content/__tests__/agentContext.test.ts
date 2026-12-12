@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { serializeSnapshot } from '@sathi/shared/serialize'
-import { getAgentSnapshot, getPageContext } from '../agentContext'
+import { getAgentSnapshot, getPageContext, hoverContextFor } from '../agentContext'
 import { getUserState } from '../agentContext'
 import { highlightManager } from '../highlight'
 import { buildSnapshot, references } from '../references'
@@ -257,6 +257,25 @@ describe('agent browser context privacy', () => {
     ])
   })
 
+  it('names the hovered control and its section for the agent', () => {
+    document.body.innerHTML = `
+      <section aria-labelledby="details-heading">
+        <h2 id="details-heading">Personal details</h2>
+        <p>Enter your name exactly as on the certificate.</p>
+        <button type="button"><span>Save</span> and continue</button>
+      </section>`
+
+    const button = document.querySelector('button')!
+    expect(hoverContextFor(button)).toEqual({
+      control: 'Save and continue',
+      section: 'Personal details',
+    })
+    expect(hoverContextFor(document.querySelector('p')!)).toEqual({
+      control: '',
+      section: 'Personal details',
+    })
+  })
+
   it('caps individual and aggregate visible instructions', () => {
     document.body.innerHTML = `<form>${Array.from({ length: 20 }, (_, index) =>
       `<div class="help">Instruction ${index}: ${'x'.repeat(400)}</div>`,
@@ -264,6 +283,24 @@ describe('agent browser context privacy', () => {
     const instructions = getPageContext().instructions
     expect(instructions.every((instruction) => instruction.length <= 300)).toBe(true)
     expect(instructions.reduce((length, instruction) => length + instruction.length, 0)).toBeLessThanOrEqual(3000)
+  })
+
+  it('surfaces a React-select combobox input as a select kind for the agent', () => {
+    document.body.innerHTML = `
+      <form>
+        <label for="tax-payer">Tax payer</label>
+        <div class="uniform-input1__control">
+          <div class="uniform-input1__value-container">
+            <div class="uniform-input1__single-value">Select</div>
+            <input id="tax-payer" role="combobox" aria-haspopup="true"
+              aria-readonly="true" aria-required="true" style="opacity:0">
+          </div>
+        </div>
+      </form>`
+    const snapshot = getAgentSnapshot(buildSnapshot(1, 'https://example.gov.in/app', 'Application'))
+    const field = snapshot.sections.flatMap((section) => section.fields)
+      .find((entry) => entry.label === 'Tax payer')
+    expect(field).toMatchObject({ kind: 'select', required: true, readOnly: false })
   })
 
   it('maps focused and pinned page elements to their stable refs', () => {

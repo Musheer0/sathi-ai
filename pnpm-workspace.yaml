@@ -3,6 +3,7 @@ packages:
 
 allowBuilds:
   esbuild: true
+  protobufjs: false
   sharp: true
 minimumReleaseAgeExclude:
   - jsdom@31.2.0

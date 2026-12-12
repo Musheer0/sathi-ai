@@ -3,7 +3,9 @@ import {
   decodeRef,
   encodeRef,
   type AgentEvent,
+  type AgentField,
   type AgentRequest,
+  type FillProposal,
   type HighlightInstruction,
 } from '@sathi/shared'
 import type { AgentTool } from './types.js'
@@ -29,6 +31,34 @@ const HighlightFieldsInputSchema = z.object({
 const ClearHighlightsInputSchema = z.object({}).strict()
 const SearchWebInputSchema = z.object({ query: z.string().min(1).max(500) }).strict()
 const ReadSourceInputSchema = z.object({ sourceId: z.string().regex(/^S\d+$/u) }).strict()
+
+const ModelFillItemSchema = z.object({
+  ref: z.string().regex(/^@f\d+$/u),
+  value: z.string().min(1).max(200),
+  reason: z.string().max(120).optional(),
+}).strict()
+const ProposeFillInputSchema = z.object({
+  items: z.array(ModelFillItemSchema).min(1).max(8),
+}).strict()
+
+const FILLABLE_KINDS = new Set<AgentField['kind']>([
+  'text',
+  'email',
+  'tel',
+  'url',
+  'search',
+  'number',
+  'date',
+  'time',
+  'month',
+  'week',
+  'datetime-local',
+  'select',
+  'textarea',
+  'radio-group',
+  'checkbox',
+  'checkbox-group',
+])
 
 type EmitAgentEvent = (event: AgentEvent) => Promise<void>
 
@@ -74,6 +104,20 @@ function parseInput(value: unknown): unknown {
   } catch {
     return null
   }
+}
+
+function normalizeChoice(value: string): string {
+  return value.toLocaleLowerCase().replace(/\s+/gu, ' ').trim()
+}
+
+/** Match a proposed label against the field's visible option labels. */
+function matchOption(options: string[] | undefined, value: string): string | null {
+  if (!options?.length) return null
+  const wanted = normalizeChoice(value)
+  if (!wanted) return null
+  const exact = options.find((option) => normalizeChoice(option) === wanted)
+  if (exact) return exact
+  return options.find((option) => normalizeChoice(option).includes(wanted)) ?? null
 }
 
 export function createBaseTools(
@@ -144,7 +188,113 @@ export function createBaseTools(
     },
   }
 
-  const tools = [highlightFields, clearHighlights]
+  const proposeFill: AgentTool = {
+    definition: {
+      name: 'propose_fill',
+      description: 'Propose values for eligible fields. Never fills the page; the user reviews and approves each value in the panel first.',
+      parameters: jsonSchema(ProposeFillInputSchema),
+    },
+    execute: async (rawInput) => {
+      const parsed = ProposeFillInputSchema.safeParse(parseInput(rawInput))
+      if (!parsed.success) return JSON.stringify({ error: 'Invalid propose_fill arguments.' })
+
+      const proposals: FillProposal[] = []
+      const dropped: Array<{ ref: string; why: string }> = []
+      const seen = new Set<string>()
+      for (const item of parsed.data.items) {
+        const ref = decodeRef(item.ref)
+        if (!ref) {
+          dropped.push({ ref: item.ref, why: 'not_in_current_snapshot' })
+          continue
+        }
+        const field = fields.get(ref)
+        if (!field) {
+          dropped.push({ ref: item.ref, why: 'not_in_current_snapshot' })
+          continue
+        }
+        if (seen.has(ref)) {
+          dropped.push({ ref: item.ref, why: 'duplicate_ref' })
+          continue
+        }
+        if (field.sensitive) {
+          dropped.push({ ref: item.ref, why: 'sensitive_field' })
+          continue
+        }
+        if (field.disabled) {
+          dropped.push({ ref: item.ref, why: 'disabled_field' })
+          continue
+        }
+        if (field.readOnly) {
+          dropped.push({ ref: item.ref, why: 'read_only_field' })
+          continue
+        }
+        if (!FILLABLE_KINDS.has(field.kind)) {
+          dropped.push({ ref: item.ref, why: 'unsupported_kind' })
+          continue
+        }
+
+        let value = item.value.replace(/\s+/gu, ' ').trim().slice(0, 200)
+        if (!value) {
+          dropped.push({ ref: item.ref, why: 'empty_value' })
+          continue
+        }
+        if (field.kind === 'date' && !/^\d{4}-\d{2}-\d{2}$/u.test(value)) {
+          dropped.push({ ref: item.ref, why: 'invalid_date' })
+          continue
+        }
+        if (field.kind === 'time' && !/^\d{2}:\d{2}$/u.test(value)) {
+          dropped.push({ ref: item.ref, why: 'invalid_time' })
+          continue
+        }
+        if (field.kind === 'number' && !Number.isFinite(Number(value))) {
+          dropped.push({ ref: item.ref, why: 'invalid_number' })
+          continue
+        }
+        if ((field.kind === 'select' || field.kind === 'radio-group') && field.options?.length) {
+          const option = matchOption(field.options, value)
+          if (!option) {
+            dropped.push({ ref: item.ref, why: 'option_not_found' })
+            continue
+          }
+          value = option
+        }
+        if (field.kind === 'checkbox-group' && field.options?.length) {
+          const labels = value.split(/\s*[,;]\s*/u).filter(Boolean)
+          const matched = labels.map((label) => matchOption(field.options, label))
+          if (matched.length === 0 || matched.some((option) => option === null)) {
+            dropped.push({ ref: item.ref, why: 'option_not_found' })
+            continue
+          }
+          value = matched.join(', ')
+        }
+
+        seen.add(ref)
+        proposals.push({
+          ref,
+          label: field.label,
+          kind: field.kind,
+          value,
+          ...(item.reason ? { reason: item.reason.slice(0, 120) } : {}),
+          ...(field.options?.length ? { options: field.options } : {}),
+        })
+      }
+
+      if (proposals.length > 0) await emit({ type: 'fill_proposal', items: proposals })
+      return JSON.stringify({
+        proposed: proposals.map((proposal) => ({
+          ref: encodeRef(proposal.ref),
+          label: proposal.label,
+          value: proposal.value,
+        })),
+        dropped,
+        note: proposals.length > 0
+          ? 'The user must review and approve these values in the panel. Nothing has been filled yet.'
+          : 'No values were proposed.',
+      })
+    },
+  }
+
+  const tools = [highlightFields, clearHighlights, proposeFill]
   const searchService = options.webSearch
   const installId = options.installId
   if (request.settings.webSearch && searchService && installId) {
@@ -227,10 +377,13 @@ export function createBaseTools(
 }
 
 export function formatUserStateLine(request: AgentRequest): string {
+  const { focusedRef, hoveredRef, pinnedRef, hoveredControl, hoveredSection } = request.userState
   const states = [
-    request.userState.focusedRef ? `focused on ${encodeRef(request.userState.focusedRef)}` : null,
-    request.userState.hoveredRef ? `hovering over ${encodeRef(request.userState.hoveredRef)}` : null,
-    request.userState.pinnedRef ? `pinned ${encodeRef(request.userState.pinnedRef)}` : null,
+    focusedRef ? `focused on ${encodeRef(focusedRef)}` : null,
+    hoveredRef ? `hovering over ${encodeRef(hoveredRef)}` : null,
+    hoveredControl ? `pointer over control ${JSON.stringify(hoveredControl)}` : null,
+    hoveredSection ? `pointer inside section ${JSON.stringify(hoveredSection)}` : null,
+    pinnedRef ? `pinned ${encodeRef(pinnedRef)}` : null,
   ].filter((state): state is string => state !== null)
   return `USER STATE: ${states.length ? states.join('; ') : 'no field is focused, hovered, or pinned'}`
 }

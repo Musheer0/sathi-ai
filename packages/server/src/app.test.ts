@@ -122,7 +122,7 @@ describe('agent endpoint', () => {
     })
     const output = log.mock.calls.flat().join(' ')
     expect(output).not.toContain('secret-user-message')
-    expect(output).toContain('"promptVersion":"sathi-phase2-v1"')
+    expect(output).toContain('"promptVersion":"sathi-phase4-v1"')
   })
 
 })

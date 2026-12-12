@@ -142,3 +142,54 @@ describe('logical groups', () => {
     expect(first[0]?.id).toMatch(/^section-/)
   })
 })
+
+describe('custom dropdown options', () => {
+  it('reads options from a hidden native select controlled by a combobox', () => {
+    const result = sections(`
+      <div class="field">
+        <span id="freq-label">Filing frequency</span>
+        <button role="combobox" aria-labelledby="freq-label" aria-controls="freq" aria-haspopup="listbox">Monthly</button>
+        <select id="freq" style="display:none"><option value="">Select...</option><option value="m">Monthly</option><option value="q">Quarterly</option></select>
+      </div>`)
+    const field = result[0]?.fields[0]
+    expect(field?.type).toBe('combobox')
+    expect(field?.label).toBe('Filing frequency')
+    expect(field?.options?.map((option) => option.label)).toEqual(['Select...', 'Monthly', 'Quarterly'])
+  })
+
+  it('reads options from an open listbox controlled by a headless trigger', () => {
+    const result = sections(`
+      <div class="field">
+        <span id="kind-label">Tax payer</span>
+        <button aria-labelledby="kind-label" aria-haspopup="listbox" aria-controls="kind-list">Goods</button>
+        <ul id="kind-list" role="listbox" style="display:none">
+          <li role="option">Goods</li>
+          <li role="option" aria-disabled="true">Services</li>
+        </ul>
+      </div>`)
+    const field = result[0]?.fields[0]
+    expect(field?.type).toBe('select')
+    expect(field?.label).toBe('Tax payer')
+    expect(field?.options?.map((option) => option.label)).toEqual(['Goods', 'Services'])
+    expect(field?.options?.map((option) => option.disabled)).toEqual([false, true])
+  })
+
+  it('keeps a React-select combobox input as a labelled, writable field', () => {
+    const result = sections(`
+      <div class="form-group">
+        <label for="tax-payer">Tax payer</label>
+        <div class="uniform-input1__control">
+          <div class="uniform-input1__value-container">
+            <div class="uniform-input1__single-value">Select</div>
+            <input id="tax-payer" role="combobox" aria-haspopup="true"
+              aria-readonly="true" aria-required="true" style="opacity:0">
+          </div>
+        </div>
+      </div>`)
+    const field = result[0]?.fields[0]
+    expect(field?.type).toBe('combobox')
+    expect(field?.label).toBe('Tax payer')
+    expect(field?.readOnly).toBe(false)
+    expect(field?.required).toBe(true)
+  })
+})

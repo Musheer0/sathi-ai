@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GST-style generated form — Sathi AI test</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 24px auto; color: #1f2937; }
+  fieldset { margin: 12px 0; padding: 12px; border: 1px solid #e5e7eb; border-radius: 8px; }
+  legend { font-weight: 700; color: #0d9488; }
+  label { display: block; margin-top: 8px; font-size: 14px; }
+  .field { margin-top: 10px; }
+  button { margin-top: 8px; padding: 6px 10px; }
+</style>
+</head>
+<body>
+<h1>GST tax estimate</h1>
+<form id="estimate">
+  <fieldset>
+    <legend>Taxpayer details</legend>
+    <label for="taxpayer">Taxpayer category</label>
+    <select id="taxpayer">
+      <option value="">Select...</option>
+      <option value="regular">Regular taxpayer</option>
+      <option value="composition">Composition taxpayer</option>
+    </select>
+
+    <label for="income">Net taxable income</label>
+    <input id="income" type="number" inputmode="decimal">
+
+    <button id="calculate" type="button">Calculate</button>
+  </fieldset>
+
+  <div id="result"></div>
+  <late-fields></late-fields>
+</form>
+
+<script>
+document.getElementById('calculate').addEventListener('click', () => {
+  setTimeout(() => {
+    document.getElementById('result').innerHTML = `
+      <section id="tax-details">
+        <h2>Tax calculation</h2>
+        <label for="computed-tax">Computed tax</label>
+        <input id="computed-tax" readonly>
+
+        <div class="field">
+          <span id="filing-label">Filing frequency</span>
+          <button id="filing-trigger" type="button" aria-haspopup="listbox" aria-labelledby="filing-label">Monthly</button>
+          <select id="filing-frequency" style="display:none">
+            <option value="">Select...</option>
+            <option value="m">Monthly</option>
+            <option value="q">Quarterly</option>
+          </select>
+        </div>
+
+        <fieldset>
+          <legend>Filing period</legend>
+          <label><input type="radio" name="period" value="m"> Monthly</label>
+          <label><input type="radio" name="period" value="q"> Quarterly</label>
+        </fieldset>
+
+        <label for="invoice">Supporting invoice</label>
+        <input id="invoice" type="file" style="display:none">
+        <button id="invoice-upload" type="button">Upload invoice</button>
+      </section>`
+  }, 400)
+})
+
+customElements.define('late-fields', class extends HTMLElement {
+  connectedCallback() {
+    setTimeout(() => {
+      const root = this.shadowRoot ?? this.attachShadow({ mode: 'open' })
+      root.innerHTML = '<label for="shadow-input">Shadow field</label><input id="shadow-input">'
+    }, 300)
+  }
+})
+</script>
+</body>
+</html>

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>React-select style dropdown — Sathi AI test</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 24px auto; color: #1f2937; }
+  label { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 600; }
+  .rs-control {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: 36px;
+    border: 1px solid #9ca3af;
+    border-radius: 6px;
+    padding: 4px 8px;
+    cursor: pointer;
+  }
+  .rs-value { font-size: 14px; color: #374151; }
+  .rs-input-wrap { position: absolute; inset: 0; }
+  .rs-dummy { opacity: 0; width: 1px; height: 1px; border: 0; padding: 0; }
+  .rs-menu {
+    position: absolute;
+    z-index: 10;
+    margin-top: 4px;
+    background: #fff;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    box-shadow: 0 6px 16px rgb(0 0 0 / 0.12);
+    width: 260px;
+  }
+  .rs-option { padding: 6px 10px; font-size: 14px; cursor: pointer; }
+  .rs-option:hover { background: #ccfbf1; }
+</style>
+</head>
+<body>
+<h1>Taxpayer details</h1>
+<form id="details">
+  <label for="tax-payer">Tax payer</label>
+  <div class="rs-control" id="tax-control">
+    <div class="rs-value" id="tax-value">Select</div>
+    <div class="rs-input-wrap">
+      <input id="tax-payer" tabindex="0" inputmode="none" aria-autocomplete="list"
+        aria-expanded="false" aria-haspopup="true" aria-invalid="false" aria-required="true"
+        role="combobox" aria-activedescendant="" aria-readonly="true"
+        class="rs-dummy" value="">
+    </div>
+  </div>
+</form>
+
+<script>
+  const control = document.getElementById('tax-control')
+  const value = document.getElementById('tax-value')
+  let menu = null
+
+  control.addEventListener('mousedown', () => {
+    if (menu) return
+    const next = document.createElement('div')
+    next.className = 'rs-menu'
+    next.setAttribute('role', 'listbox')
+    next.innerHTML = '<div class="rs-option" role="option">Regular taxpayer</div>' +
+      '<div class="rs-option" role="option">Composition taxpayer</div>'
+    next.addEventListener('click', (event) => {
+      const option = event.target.closest('[role="option"]')
+      if (!option) return
+      value.textContent = option.textContent
+      next.remove()
+      menu = null
+    })
+    document.body.appendChild(next)
+    menu = next
+  })
+</script>
+</body>
+</html>

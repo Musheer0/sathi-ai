@@ -2,22 +2,22 @@
 
 ## Current assistant visibility
 
-Sathi is a Manifest V3 Chrome extension. Field detection runs on supported pages, while the user opens the native side panel from the toolbar. The panel has separate Fields and Assistant views; chat, sources, field highlights, and settings are visible only in that panel. The assistant does not overlay answers onto page controls or modify the page. Its only page effect is a temporary field-highlight overlay.
+Sathi is a Manifest V3 Chrome extension. Field detection runs on supported pages, while the user opens the native side panel from the toolbar. The panel has separate Fields and Assistant views; chat, sources, field highlights, and settings are visible only in that panel. The assistant never writes to the page on its own: highlights are temporary, and values are applied only after the user approves them in the panel.
+
+Detection covers native inputs of any text-like type, selects, textareas, radio and checkbox groups, buttons, file inputs, contenteditable controls, custom dropdown triggers (`aria-haspopup`), late-attached fields, and open shadow roots. The observer rescans after interactions and periodically so fields generated on the same page (for example after a Calculate button) are picked up without a reload.
 
 The assistant sends a fresh, structured page snapshot and the user's question to the configured server. The server calls the selected Groq or Gemini provider; credentials remain server-side. Chat history stays in panel memory and is cleared when the panel closes.
 
-## Speech-to-text seam
+The assistant also receives the visible page outline (headings, instructions, button and link labels) and the user's interaction state: the focused or pinned field, and the section, button or link currently under the pointer.
 
-Speech input should produce a transcript and pass it through the same `AgentRequest` path as typed chat. Reuse the current context refresh, request validation, stream cancellation, error handling, and language settings rather than adding a second model or server route. Microphone permission, recording state, transcript review, and explicit send should be designed before implementation; do not silently transmit audio or transcripts.
+## Speech-to-text
 
-## Assisted-fill seam (not implemented)
+The composer has a microphone button backed by the Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`). Recording starts only after an explicit tap, a visible indicator shows the live interim transcript, and final transcripts are appended to the draft for review. Transcripts pass through the same `AgentRequest` path as typed chat and are sent only when the user presses Send. When the browser does not support speech input or microphone permission is denied, the panel explains why and typed chat still works. Audio is never stored by Sathi.
 
-The current assistant tools only describe fields, search when enabled, and request highlights. They do not fill, click, or submit forms. A future fill flow must remain a proposal-and-confirmation flow:
+## Assisted fill
 
-1. The model may request a structured `propose_fill` suggestion for eligible fields; this must not itself mutate the page.
-2. Show the proposed field/value pairs in the side panel and require an explicit user confirmation before applying anything.
-3. Before application, verify the captured tab and current page snapshot still match the proposal. The content script should accept only validated field references from that current snapshot.
-4. Keep sensitive fields out of scope, including passwords, one-time codes/OTPs, payment details, government identifiers, and CAPTCHA controls. Never trigger final submission, confirmation, payment, or other irreversible actions.
-5. Apply only confirmed values, report skipped or stale fields clearly, and provide a way to review or undo changes where the page permits it.
+The server tool `propose_fill` validates each suggested value against the current snapshot and emits a `fill_proposal` event. It rejects sensitive, disabled, read-only, and unsupported fields, validates date, time, and number formats, and normalizes select, radio, and checkbox-group values to visible option labels. The page is never touched at proposal time.
 
-Do not passively read existing control values to create suggestions. Any change to the current data-sharing boundary or permission model needs a separate privacy and security review before implementation.
+The panel shows an approval card with one editable value per field. The user can deselect fields, edit values, and then approve the remaining fields; only then does the panel send `FILL_FIELDS` to the content script. The content script resolves each field reference, skips sensitive, disabled, read-only, and file controls, writes through native setters or option clicks, and dispatches `input` and `change` so framework trackers notice. It reports applied and skipped references back to the panel.
+
+Pages can still change between proposal and approval, so stale references are reported as skipped rather than guessed. Sathi does not submit forms, click final actions, or export values; there is no automatic undo, but the user can edit or clear the fields on the page as usual. Values still never cross the message boundary from page to panel: the content script reads only labels, types, and option labels, never typed control values.
