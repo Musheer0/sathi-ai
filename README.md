@@ -25,12 +25,6 @@ Built with Chrome Extension Manifest V3, React, TypeScript, Node.js, and AI-powe
 - **Optional Web Search** — Retrieves external information with source links when enabled.
 - **Privacy-Focused Context** — Sends structured, bounded page information instead of typed form values.
 
-## Screenshots and Interface
-
-The extension provides a native Chrome side panel with two main views:
-
-- **Fields:** Displays detected form fields and their metadata.
-- **Assistant:** Provides AI-powered explanations, answers, source links, and guided highlighting.
 
 ## Architecture
 
